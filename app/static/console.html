@@ -149,9 +149,14 @@ async function loadDetail() {
 
 async function refresh() { try { await Promise.all([loadMetrics(), loadList(), loadDetail()]); } catch (e) { console.error(e); } }
 ["q", "fstatus", "freason", "flang"].forEach(id => $("#" + id).addEventListener("input", loadList));
-$("#sync").onclick = async () => { try { const r = await api("/api/sync", {method: "POST", body: "{}"}); alert(`Started ${r.started}, skipped ${r.skipped}`); } catch (e) { alert("Sync failed: " + e.message); } refresh(); };
+$("#sync").onclick = async () => {
+  const n = parseInt(prompt("How many open NDRs should I start conversations for?", "10"), 10);
+  if (!n) return;
+  try { const r = await api("/api/sync", {method: "POST", body: JSON.stringify({limit: n})}); alert(`Started ${r.started}, skipped ${r.skipped}`); } catch (e) { alert("Sync failed: " + e.message); }
+  refresh();
+};
 $("#sim").onclick = async () => {
-  const reason = prompt("Failure reason (customer_unreachable, wrong_address, not_ordered, refused):", "customer_unreachable"); if (!reason) return;
+  const reason = prompt("Reason code (CUSTOMER_NOT_REACHABLE, ADDRESS_ISSUE, CUSTOMER_REFUSED, COD_NOT_READY, FUTURE_DELIVERY_REQUESTED):", "CUSTOMER_NOT_REACHABLE"); if (!reason) return;
   const language = prompt("Customer language (en, hinglish, hi, ta):", "en") || "en";
   try { const r = await api("/api/console/simulate", {method: "POST", body: JSON.stringify({reason_code: reason, language})}); sel = r.conversation_id; window.open(r.chat_url, "_blank"); } catch (e) { alert("Failed: " + e.message); }
   refresh();

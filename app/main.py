@@ -234,14 +234,22 @@ def console_simulate(body: dict = Body(default={})):
     if not key:
         raise HTTPException(400, "no TMS key configured")
     tms = agent.tms_for(key)
-    raw = tms.request("POST", "/v1/sandbox/ndr", body={
-        "reason_code": body.get("reason_code", "customer_unreachable"),
+    payload = {
+        "reason_code": body.get("reason_code", "CUSTOMER_NOT_REACHABLE"),
         "language": body.get("language", "en"),
         "customer_name": body.get("customer_name", "Demo Customer"),
-    })
-    awb = str(pick(raw, "awb", "awb_number"))
-    cid, _ = agent.start(awb, key, ndr=raw if pick(raw, "reason_code") else None)
-    return {"conversation_id": cid, "chat_url": f"/chat/{cid}", "awb": awb}
+    }
+    try:
+        raw = tms.request("POST", "/v1/sandbox/ndr", body=payload)
+    except TMSError as e:
+        raise HTTPException(502, f"sandbox said {e.status}: {e.body}")
+    # the response may be the event itself or wrapped in data / ndr
+    node = next((raw[k] for k in ("data", "ndr", "event") if isinstance(raw.get(k), dict)), raw)
+    awb = pick(node, "awb", "awb_number")
+    if not awb:
+        raise HTTPException(502, f"couldn't find an awb in the sandbox reply: {str(raw)[:200]}")
+    cid, _ = agent.start(str(awb), key, ndr=node if pick(node, "reason_code") else None)
+    return {"conversation_id": cid, "chat_url": f"/chat/{cid}", "awb": str(awb)}
 
 
 @app.get("/api/health")
