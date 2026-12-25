@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delivery chat</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background: #d9d4cc; height: 100vh; display: flex; justify-content: center; }
+  .phone { width: 100%; max-width: 440px; height: 100%; display: flex; flex-direction: column; background: #efeae2; }
+  header { background: #1f4d45; color: #fff; padding: 12px 14px; display: flex; align-items: center; gap: 10px; }
+  header .av { width: 36px; height: 36px; border-radius: 50%; background: #e3efe9; color: #1f4d45; display: grid; place-items: center; font-weight: 600; }
+  header b { display: block; font-size: 15px; }
+  header small { opacity: .75; }
+  #log { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .m { max-width: 80%; padding: 7px 10px 6px; border-radius: 8px; white-space: pre-wrap; word-wrap: break-word; box-shadow: 0 1px 0 rgba(0,0,0,.08); }
+  .them { align-self: flex-start; background: #fff; border-top-left-radius: 2px; }
+  .me { align-self: flex-end; background: #d8f0c8; border-top-right-radius: 2px; }
+  .ops { align-self: flex-start; background: #fff4cf; border-top-left-radius: 2px; }
+  .m time { display: block; font-size: 11px; color: #777; text-align: right; margin-top: 2px; }
+  .note { align-self: center; font-size: 12px; color: #666; background: #e4dfd6; border-radius: 6px; padding: 3px 10px; }
+  form { display: flex; gap: 8px; padding: 8px; background: #f3efe9; }
+  input { flex: 1; border: 0; border-radius: 20px; padding: 10px 14px; font: inherit; outline: none; }
+  button { border: 0; background: #1f4d45; color: #fff; border-radius: 20px; padding: 0 18px; font: inherit; cursor: pointer; }
+  button:disabled, input:disabled { opacity: .5; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <header><div class="av">D</div><div><b id="brand">Delivery team</b><small>delivery assistant</small></div></header>
+  <div id="log"></div>
+  <form id="f"><input id="t" placeholder="Type a message" autocomplete="off"><button>Send</button></form>
+</div>
+<script>
+const cid = location.pathname.split("/").pop();
+const log = document.getElementById("log"), t = document.getElementById("t"), f = document.getElementById("f");
+let last = 0, closed = false;
+
+function hhmm(ts) { return new Date(ts * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}); }
+
+async function poll() {
+  try {
+    const r = await fetch(`/api/chat/${cid}/messages?after=${last}`);
+    if (!r.ok) return;
+    const d = await r.json();
+    document.getElementById("brand").textContent = d.brand || "Delivery team";
+    for (const m of d.messages) {
+      last = Math.max(last, m.id);
+      const el = document.createElement("div");
+      el.className = "m " + (m.who === "ops" ? "ops" : m.from);
+      el.textContent = m.text;
+      const tm = document.createElement("time"); tm.textContent = hhmm(m.ts); el.appendChild(tm);
+      log.appendChild(el);
+    }
+    if (d.messages.length) log.scrollTop = log.scrollHeight;
+    if (d.closed && !closed) {
+      closed = true;
+      const n = document.createElement("div"); n.className = "note"; n.textContent = "This chat is closed. You can still write if you need something.";
+      log.appendChild(n);
+    }
+  } catch (e) {}
+}
+
+f.addEventListener("submit", async e => {
+  e.preventDefault();
+  const text = t.value.trim();
+  if (!text) return;
+  t.value = "";
+  await fetch(`/api/chat/${cid}/send`, {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({text})});
+  poll();
+});
+poll(); setInterval(poll, 1500);
+</script>
+</body>
+</html>

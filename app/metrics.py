@@ -1,0 +1,55 @@
+from . import config
+
+
+def compute(store):
+    convs = store.q("select * from conversations")
+    contacted = [c for c in convs if c["first_contact_at"]]
+    resolved = [c for c in contacted if c["status"] == "resolved"]
+    rto = [c for c in contacted if c["status"] == "rto"]
+    replied = [c for c in contacted if (c["last_customer_at"] or 0) > (c["first_contact_at"] or 0)]
+    times = [c["resolved_at"] - c["first_contact_at"] for c in resolved if c["resolved_at"]]
+
+    msgs = sum(c["msgs_out"] or 0 for c in contacted)
+    llm = sum(c["llm_calls"] or 0 for c in contacted)
+    spend = msgs * config.COST_PER_WA_MSG + llm * config.COST_PER_LLM_CALL
+
+    def pct(n, d):
+        return round(100.0 * n / d, 1) if d else 0.0
+
+    by_reason = {}
+    for c in contacted:
+        r = by_reason.setdefault(c["reason"] or "other", {"contacted": 0, "rescued": 0})
+        r["contacted"] += 1
+        r["rescued"] += c["status"] == "resolved"
+    for r in by_reason.values():
+        r["rescued_pct"] = pct(r["rescued"], r["contacted"])
+
+    by_lang = {}
+    for c in contacted:
+        r = by_lang.setdefault(c["lang"] or "en", {"contacted": 0, "rescued": 0})
+        r["contacted"] += 1
+        r["rescued"] += c["status"] == "resolved"
+
+    pending = store.q("select count(*) n from writes where status='pending'")[0]["n"]
+    open_now = sum(1 for c in contacted if c["status"] in ("awaiting_customer", "new"))
+    escalated = sum(1 for c in contacted if c["status"] == "escalated" or c["takeover"])
+
+    return {
+        "contacted": len(contacted),
+        "replied": len(replied),
+        "reply_rate_pct": pct(len(replied), len(contacted)),
+        "resolved": len(resolved),
+        "rescued_pct": pct(len(resolved), len(contacted)),
+        "rto_confirmed": len(rto),
+        "open": open_now,
+        "escalated": escalated,
+        "opted_out": sum(1 for c in contacted if c["status"] == "opted_out"),
+        "unresponsive": sum(1 for c in contacted if c["status"] == "unresponsive"),
+        "avg_time_to_resolve_min": round(sum(times) / len(times) / 60, 1) if times else None,
+        "pending_writes": pending,
+        "spend_rs": round(spend, 2),
+        "cost_per_rescued_rs": round(spend / len(resolved), 2) if resolved else None,
+        "rto_cost_avoided_rs": round(len(resolved) * config.RTO_COST_RS, 0),
+        "by_reason": by_reason,
+        "by_lang": by_lang,
+    }
