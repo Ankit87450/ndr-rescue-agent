@@ -1,0 +1,22 @@
+# Per-brand behaviour. Anything not set falls back to [default].
+# allowed_actions: what the agent may write back for this brand.
+# tone: formal | friendly. languages: languages we are allowed to reply in.
+
+[default]
+tone = "friendly"
+allowed_actions = ["reattempt", "address", "prepaid", "rto"]
+languages = ["en", "hinglish", "hi", "ta"]
+max_reminders = 1
+offer_prepaid = true
+
+[Glowkart]
+tone = "friendly"
+
+["Veda Wellness"]
+tone = "formal"
+# no prepaid switch for this brand, their payment gateway isn't wired up
+allowed_actions = ["reattempt", "address", "rto"]
+offer_prepaid = false
+
+["Urban Loom"]
+languages = ["en", "hinglish"]
