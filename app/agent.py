@@ -107,16 +107,18 @@ class Agent:
             "known_pin": pick(raw, "pincode", "pin", default=None) or addr.get("pincode"),
             "done": [],
         }
+        cust = raw.get("customer") if isinstance(raw.get("customer"), dict) else {}
+        pref = cust.get("preferred_language") or pick(raw, "language", "lang", "customer_language")
         return self.store.new_conversation(
             awb=awb,
             tms_key=tms_key,
             brand=brand,
-            customer_name=pick(raw, "customer_name", "name", "consignee", default="there"),
-            phone=pick(raw, "phone", "customer_phone", "mobile", default=""),
+            customer_name=cust.get("name") or pick(raw, "customer_name", "name", "consignee", default="there"),
+            phone=cust.get("phone") or pick(raw, "phone", "customer_phone", "mobile", default=""),
             cod_amount=_num(pick(raw, "cod_amount", "amount", "cod", default=None)),
             reason=reason,
             raw_reason=str(raw_reason),
-            lang=nlu.canon_lang(pick(raw, "language", "lang", "customer_language", default="en")),
+            lang=nlu.canon_lang(pref),     # often null: the customer's first message decides
             ctx=ctx,
         )
 
@@ -399,8 +401,6 @@ class Agent:
                     addr["line1"] = (addr["line1"] + ", " + parsed[k])[:200]
                 else:
                     addr[k] = parsed[k]
-        if parsed.get("city_guess") and not addr.get("city_guess"):
-            addr["city_guess"] = parsed["city_guess"]
 
         if parsed.get("pincode"):
             pin = parsed["pincode"]
@@ -430,7 +430,12 @@ class Agent:
             self.store.update(cid, ctx=ctx)
             return [say(lang, "need_pincode")]
 
-        city = addr.get("city") or addr.get("city_from_pin") or ctx.get("known_city") or addr.get("city_guess")
+        # city: what the customer said > old city if the new pincode is in the same area > ask
+        said = nlu.find_city(text) if parsed else None
+        if said:
+            addr["city"] = said
+        same_area = str(ctx.get("known_pin") or "")[:3] == addr["pincode"][:3]
+        city = addr.get("city") or addr.get("city_from_pin") or (ctx.get("known_city") if same_area else None)
         if not city:
             ctx["need"] = "city"
             self.store.update(cid, ctx=ctx)

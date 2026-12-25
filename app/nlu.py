@@ -410,3 +410,36 @@ def parse_address(text):
 def looks_like_address(text):
     a = parse_address(text)
     return bool(a.get("line1") and (a.get("pincode") or len(a["line1"]) > 15))
+
+
+CITIES = {
+    "mumbai": "Mumbai", "bombay": "Mumbai", "navi mumbai": "Navi Mumbai", "thane": "Thane", "delhi": "Delhi",
+    "new delhi": "Delhi", "noida": "Noida", "gurgaon": "Gurugram", "gurugram": "Gurugram", "ghaziabad": "Ghaziabad",
+    "faridabad": "Faridabad", "bengaluru": "Bengaluru", "bangalore": "Bengaluru", "chennai": "Chennai",
+    "madras": "Chennai", "hyderabad": "Hyderabad", "pune": "Pune", "kolkata": "Kolkata", "calcutta": "Kolkata",
+    "ahmedabad": "Ahmedabad", "surat": "Surat", "jaipur": "Jaipur", "lucknow": "Lucknow", "kanpur": "Kanpur",
+    "indore": "Indore", "bhopal": "Bhopal", "nagpur": "Nagpur", "patna": "Patna", "chandigarh": "Chandigarh",
+    "coimbatore": "Coimbatore", "madurai": "Madurai", "trichy": "Tiruchirappalli", "tiruchirappalli": "Tiruchirappalli",
+    "salem": "Salem", "kochi": "Kochi", "cochin": "Kochi", "thiruvananthapuram": "Thiruvananthapuram",
+    "visakhapatnam": "Visakhapatnam", "vizag": "Visakhapatnam", "vadodara": "Vadodara", "rajkot": "Rajkot",
+    "ludhiana": "Ludhiana", "amritsar": "Amritsar", "dehradun": "Dehradun", "ranchi": "Ranchi",
+    "bhubaneswar": "Bhubaneswar", "guwahati": "Guwahati", "mysore": "Mysuru", "mysuru": "Mysuru",
+    "nashik": "Nashik", "agra": "Agra", "varanasi": "Varanasi", "meerut": "Meerut", "vellore": "Vellore",
+    "chennai": "Chennai", "tirunelveli": "Tirunelveli", "erode": "Erode",
+    "चेन्नई": "Chennai", "मुंबई": "Mumbai", "दिल्ली": "Delhi", "जयपुर": "Jaipur", "पुणे": "Pune",
+    "बेंगलुरु": "Bengaluru", "बैंगलोर": "Bengaluru", "हैदराबाद": "Hyderabad", "लखनऊ": "Lucknow", "इंदौर": "Indore",
+    "கோயம்புத்தூர்": "Coimbatore", "சென்னை": "Chennai", "மதுரை": "Madurai", "திருச்சி": "Tiruchirappalli",
+    "பெங்களூரு": "Bengaluru", "சேலம்": "Salem", "ஈரோடு": "Erode", "வேலூர்": "Vellore",
+}
+_CITY_KEYS = sorted(CITIES, key=len, reverse=True)
+
+
+def find_city(text):
+    t = norm(text).lower()
+    for k in _CITY_KEYS:
+        if k.isascii():
+            if re.search(r"(?<![a-z])" + re.escape(k) + r"(?![a-z])", t):
+                return CITIES[k]
+        elif k in t:
+            return CITIES[k]
+    return None

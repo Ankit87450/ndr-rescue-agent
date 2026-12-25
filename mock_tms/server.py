@@ -26,7 +26,7 @@ tenants = {}                      # key -> dict(ndrs, shipments, idem)
 hits = defaultdict(deque)
 
 BRANDS = ["Glowkart", "Veda Wellness", "Urban Loom", "Kisan Basket"]
-REASONS = ["customer_unreachable", "wrong_address", "not_ordered", "refused"]
+REASONS = ["customer_not_reachable", "wrong_address", "not_ordered", "customer_refused"]
 LANGS = ["en", "hi", "hinglish", "ta"]
 NAMES = ["Aarav Mehta", "Priya Nair", "Karthik Raman", "Sneha Gupta", "Imran Sheikh", "Lakshmi Iyer", "Rohit Verma"]
 
@@ -36,22 +36,31 @@ def today():
 
 
 def make_ndr(t, reason=None, language=None, name=None):
+    """Same shape as the real sandbox: data list, nested customer, upper-case reason codes."""
+    n = len(t["ndrs"])
     awb = "DLV" + uuid.uuid4().hex[:9].upper()
-    n = {
+    ndr = {
+        "ndr_id": f"NDR{n + 1:08d}",
         "awb": awb,
-        "reason_code": reason or random.choice(REASONS),
-        "language": language or random.choice(LANGS),
-        "customer_name": name or random.choice(NAMES),
-        "phone": "9" + "".join(random.choice("0123456789") for _ in range(9)),
         "brand": random.choice(BRANDS),
-        "cod_amount": random.choice([499, 799, 1299, 1999]),
-        "attempt": 1,
+        "reason_code": (reason or random.choice(REASONS)).upper(),
+        "courier_remark": "Phone switched off, no answer at door",
+        "attempt_no": 2,
+        "attempted_at": datetime.now(IST).isoformat(),
+        "payment_mode": "COD",
+        "cod_amount": random.choice([399, 499, 749, 1299]),
+        "customer": {
+            "name": name or random.choice(NAMES),
+            "phone": "9" + "".join(random.choice("0123456789") for _ in range(9)),
+            "preferred_language": language,
+        },
+        "address": {"line1": "108, Civil Lines", "city": "Pune", "pincode": "411001"},
+        "items": [{"sku": "SKU1", "name": "Kurta", "qty": 1}],
         "status": "open",
-        "address": {"line1": "12 MG Road", "city": "Pune", "pincode": "411001"},
     }
-    t["ndrs"].append(n)
-    t["ship"][awb] = {"awb": awb, "status": "ndr", "payment_mode": "cod", "address": dict(n["address"]), "timeline": []}
-    return n
+    t["ndrs"].append(ndr)
+    t["ship"][awb] = {"awb": awb, "status": "ndr", "payment_mode": "cod", "address": dict(ndr["address"]), "timeline": []}
+    return ndr
 
 
 def tenant(auth):
@@ -104,7 +113,7 @@ def list_ndr(authorization: str = Header(None), status: str = "open", page: int 
     per_page = max(1, min(per_page, 100))
     chunk = rows[(page - 1) * per_page: page * per_page]
     more = page * per_page < len(rows)
-    return {"items": chunk, "page": page, "next_page": page + 1 if more else None}
+    return {"data": chunk, "page": page, "per_page": per_page, "total": len(rows), "next_page": page + 1 if more else None}
 
 
 @app.get("/v1/shipments/{awb}")
@@ -122,7 +131,7 @@ def pincode(pin: str, authorization: str = Header(None)):
     tenant(authorization)
     flaky()
     ok = pin.isdigit() and len(pin) == 6 and pin[0] != "9" and not pin.endswith("000")
-    return {"pincode": pin, "serviceable": ok, "city": "Pune" if pin.startswith("41") else "Mumbai" if pin.startswith("40") else "Chennai" if pin.startswith("60") else None}
+    return {"pincode": pin, "valid": pin.isdigit() and len(pin) == 6, "serviceable": ok}
 
 
 def do_write(awb, kind, body, key, authorization):
