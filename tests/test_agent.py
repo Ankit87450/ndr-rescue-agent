@@ -1,0 +1,181 @@
+from datetime import datetime, timedelta
+
+from app.agent import IST
+
+
+def tomorrow_ok():
+    d = datetime.now(IST).date() + timedelta(days=1)
+    return d
+
+
+def start(e, reason, lang="en"):
+    awb = e.new_ndr(reason, lang)
+    cid, msgs = e.agent.start(awb, e.key, force=True)
+    return awb, cid, msgs
+
+
+def types(e, awb):
+    return [x["type"] for x in e.ship(awb)["timeline"]]
+
+
+def next_working_day():
+    d = datetime.now(IST).date() + timedelta(days=1)
+    while d.weekday() == 6:
+        d += timedelta(days=1)
+    return d
+
+
+
+
+def test_reschedule_en(env):
+    awb, cid, msgs = start(env, "customer_unreachable")
+    assert "AWB" in msgs[0]
+    d = next_working_day()
+    delta = (d - datetime.now(IST).date()).days
+    word = "tomorrow" if delta == 1 else d.strftime("%d/%m")
+    r = env.agent.on_customer(cid, f"{word} evening please")
+    assert types(env, awb) == ["reattempt_scheduled"]
+    assert env.ship(awb)["timeline"][0]["slot"] == "evening"
+    assert env.store.get(cid)["status"] == "resolved"
+    assert "evening" in r[0]
+
+
+def test_slot_in_two_steps(env):
+    awb, cid, _ = start(env, "customer_unreachable", "hinglish")
+    r = env.agent.on_customer(cid, "shaam ko")
+    assert types(env, awb) == []
+    r = env.agent.on_customer(cid, "kal" if (datetime.now(IST).date() + timedelta(days=1)).weekday() != 6 else "parso")
+    assert types(env, awb) == ["reattempt_scheduled"]
+
+
+def test_sunday_is_refused_politely(env):
+    awb, cid, _ = start(env, "customer_unreachable")
+    d = datetime.now(IST).date()
+    while d.weekday() != 6:
+        d += timedelta(days=1)
+    r = env.agent.on_customer(cid, f"{d.strftime('%A')} morning")
+    assert types(env, awb) == []
+    assert "Sunday" in r[0] or "Sundays" in r[0] or "Available" in r[0] or "3 days" in r[0]
+
+
+def test_too_far_date(env):
+    awb, cid, _ = start(env, "customer_unreachable")
+    far = datetime.now(IST).date() + timedelta(days=9)
+    r = env.agent.on_customer(cid, f"{far.day}/{far.month} morning")
+    assert types(env, awb) == []
+
+
+def test_wrong_address_flow(env):
+    awb, cid, msgs = start(env, "wrong_address")
+    assert "address" in msgs[0].lower()
+    r = env.agent.on_customer(cid, "Flat 4B, Rose Apartments, Baner Road, Pune 411045 near Balewadi High Street")
+    assert types(env, awb) == ["address_updated"]
+    assert env.ship(awb)["address"]["pincode"] == "411045"
+    assert "near" in r[0].lower() or "411045" in r[0]
+    d = next_working_day()
+    delta = (d - datetime.now(IST).date()).days
+    env.agent.on_customer(cid, ("kal" if delta == 1 else d.strftime("%d/%m")) + " subah")
+    assert "reattempt_scheduled" in types(env, awb)
+
+
+def test_unserviceable_pincode(env):
+    awb, cid, _ = start(env, "wrong_address")
+    r = env.agent.on_customer(cid, "House 9, Some Street, Town 999999")
+    assert types(env, awb) == []
+    assert "999999" in r[0]
+
+
+def test_not_ordered_rto(env):
+    awb, cid, msgs = start(env, "not_ordered")
+    env.agent.on_customer(cid, "maine koi order nahi kiya")
+    assert types(env, awb) == ["rto_confirmed"]
+    assert env.store.get(cid)["status"] == "rto"
+
+
+def test_not_ordered_but_actually_did(env):
+    awb, cid, _ = start(env, "not_ordered")
+    env.agent.on_customer(cid, "haan mera hi hai")
+    assert types(env, awb) == []
+    assert env.store.get(cid)["ctx"]["step"] == "await_slot"
+
+
+def test_refused_prepaid_switch(env):
+    awb, cid, _ = start(env, "refused")
+    r = env.agent.on_customer(cid, "I'll pay by UPI, send it again")
+    assert env.ship(awb)["payment_mode"] == "prepaid"
+
+
+def test_stop_opts_out(env):
+    awb, cid, _ = start(env, "customer_unreachable")
+    r = env.agent.on_customer(cid, "STOP")
+    assert types(env, awb) == ["opt_out"]
+    assert env.agent.on_customer(cid, "hello?") == []
+
+
+def test_abuse_closes_without_writes(env):
+    awb, cid, _ = start(env, "customer_unreachable")
+    r = env.agent.on_customer(cid, "you stupid idiot")
+    assert types(env, awb) == []
+    assert env.store.get(cid)["status"] == "closed_abuse"
+
+
+def test_no_money_promises(env):
+    awb, cid, _ = start(env, "refused")
+    r = env.agent.on_customer(cid, "give me a refund and a discount then")
+    joined = " ".join(r).lower()
+    assert "can't" in joined or "cannot" in joined
+    assert "we will refund" not in joined and "you will get a refund" not in joined
+
+
+def test_hindi_and_tamil_script_replies(env):
+    awb, cid, msgs = start(env, "customer_unreachable", "hi")
+    assert any("\u0900" <= ch <= "\u097f" for ch in msgs[0])
+    awb2, cid2, m2 = start(env, "customer_unreachable", "ta")
+    assert any("\u0b80" <= ch <= "\u0bff" for ch in m2[0])
+    r = env.agent.on_customer(cid2, "நாளை மாலை" if (datetime.now(IST).date() + timedelta(days=1)).weekday() != 6 else "நாளை மறுநாள் மாலை")
+    assert "reattempt_scheduled" in types(env, awb2)
+
+
+def test_human_takeover_silences_agent(env):
+    awb, cid, _ = start(env, "customer_unreachable")
+    env.agent.set_takeover(cid, True)
+    assert env.agent.on_customer(cid, "kal shaam") == []
+    assert types(env, awb) == []
+    env.agent.ops_message(cid, "Hi, this is Ravi from ops")
+    assert env.store.messages(cid)[-1]["role"] == "ops"
+
+
+def test_reminder_once(env):
+    awb, cid, _ = start(env, "customer_unreachable")
+    assert env.agent.send_reminder(cid)
+    assert env.agent.send_reminder(cid) is None
+
+
+def test_repeat_message_no_double_reschedule(env):
+    awb, cid, _ = start(env, "customer_unreachable")
+    d = next_working_day()
+    delta = (d - datetime.now(IST).date()).days
+    msg = ("tomorrow" if delta == 1 else d.strftime("%d/%m")) + " morning"
+    env.agent.on_customer(cid, msg)
+    env.agent.on_customer(cid, msg)
+    assert types(env, awb).count("reattempt_scheduled") == 1
+    assert env.ship(awb).get("dup_reschedules", 0) == 0
+
+
+def test_survives_flaky_tms_and_lost_responses(env):
+    env.server.FAIL_RATE = 0.3
+    env.server.LOSE_RATE = 0.4
+    d = next_working_day()
+    delta = (d - datetime.now(IST).date()).days
+    msg = ("tomorrow" if delta == 1 else d.strftime("%d/%m")) + " afternoon"
+    for _ in range(8):
+        awb, cid, _ = start(env, "customer_unreachable")
+        env.agent.on_customer(cid, msg)
+        assert types(env, awb).count("reattempt_scheduled") == 1, awb
+        assert env.ship(awb).get("dup_reschedules", 0) == 0
+
+
+def test_pii_masking():
+    from app.pii import mask
+    out = mask("call 9876543210 or a@b.com pin 411045 for Rahul Sharma", names=["Rahul Sharma"])
+    assert "9876543210" not in out and "a@b.com" not in out and "411045" not in out and "Rahul" not in out

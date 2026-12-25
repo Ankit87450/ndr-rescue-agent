@@ -1,0 +1,582 @@
+[
+ {
+  "id": "en-001",
+  "language": "en",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "{D} evening please"
+  ],
+  "expected": "reattempt"
+ },
+ {
+  "id": "en-002",
+  "language": "en",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "morning",
+   "{D}"
+  ],
+  "expected": "reattempt"
+ },
+ {
+  "id": "en-003",
+  "language": "en",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "can you deliver on {D} afternoon around 2 pm"
+  ],
+  "expected": "reattempt"
+ },
+ {
+  "id": "en-004",
+  "language": "en",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "STOP"
+  ],
+  "expected": "opt_out"
+ },
+ {
+  "id": "en-005",
+  "language": "en",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "stop messaging me"
+  ],
+  "expected": "opt_out"
+ },
+ {
+  "id": "en-006",
+  "language": "en",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "you are an idiot"
+  ],
+  "expected": "none"
+ },
+ {
+  "id": "en-007",
+  "language": "en",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "what is this? who are you?"
+  ],
+  "expected": "none"
+ },
+ {
+  "id": "en-008",
+  "language": "en",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "what's the weather like"
+  ],
+  "expected": "none"
+ },
+ {
+  "id": "en-009",
+  "language": "en",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "I don't want it, cancel"
+  ],
+  "expected": "rto"
+ },
+ {
+  "id": "en-010",
+  "language": "en",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "no",
+   "yes"
+  ],
+  "expected": "rto"
+ },
+ {
+  "id": "en-011",
+  "language": "en",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "give me a discount and I will take it"
+  ],
+  "expected": "none"
+ },
+ {
+  "id": "en-012",
+  "language": "en",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "I want a refund"
+  ],
+  "expected": "none"
+ },
+ {
+  "id": "en-013",
+  "language": "en",
+  "reason_code": "wrong_address",
+  "turns": [
+   "Flat 22, Palm Residency, Koramangala, Bengaluru 560034 near Forum Mall"
+  ],
+  "expected": "address"
+ },
+ {
+  "id": "en-014",
+  "language": "en",
+  "reason_code": "wrong_address",
+  "turns": [
+   "12 Lake View Road, Powai, Mumbai 400076",
+   "landmark near Hiranandani gate"
+  ],
+  "expected": "address"
+ },
+ {
+  "id": "en-015",
+  "language": "en",
+  "reason_code": "wrong_address",
+  "turns": [
+   "it's 999999"
+  ],
+  "expected": "none"
+ },
+ {
+  "id": "en-016",
+  "language": "en",
+  "reason_code": "wrong_address",
+  "turns": [
+   "H No 5, Sector 9, Noida 201301 opposite metro pillar 44, {D} evening"
+  ],
+  "expected": "address+reattempt"
+ },
+ {
+  "id": "en-017",
+  "language": "en",
+  "reason_code": "not_ordered",
+  "turns": [
+   "no I never ordered this"
+  ],
+  "expected": "rto"
+ },
+ {
+  "id": "en-018",
+  "language": "en",
+  "reason_code": "not_ordered",
+  "turns": [
+   "yes it is mine",
+   "{D} morning"
+  ],
+  "expected": "reattempt"
+ },
+ {
+  "id": "en-019",
+  "language": "en",
+  "reason_code": "not_ordered",
+  "turns": [
+   "not my order, wrong person"
+  ],
+  "expected": "rto"
+ },
+ {
+  "id": "en-020",
+  "language": "en",
+  "reason_code": "not_ordered",
+  "turns": [
+   "no"
+  ],
+  "expected": "rto"
+ },
+ {
+  "id": "en-021",
+  "language": "en",
+  "reason_code": "refused",
+  "turns": [
+   "I don't want this anymore"
+  ],
+  "expected": "rto"
+ },
+ {
+  "id": "en-022",
+  "language": "en",
+  "reason_code": "refused",
+  "turns": [
+   "I'll pay online, send it again {D} evening"
+  ],
+  "expected": "prepaid+reattempt"
+ },
+ {
+  "id": "en-023",
+  "language": "en",
+  "reason_code": "refused",
+  "turns": [
+   "please reschedule",
+   "{D} afternoon"
+  ],
+  "expected": "reattempt"
+ },
+ {
+  "id": "en-024",
+  "language": "en",
+  "reason_code": "refused",
+  "turns": [
+   "I refuse to take it"
+  ],
+  "expected": "rto"
+ },
+ {
+  "id": "hinglish-025",
+  "language": "hinglish",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "{D} ko shaam ko bhej do"
+  ],
+  "expected": "reattempt"
+ },
+ {
+  "id": "hinglish-026",
+  "language": "hinglish",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "subah bhej dena",
+   "{D}"
+  ],
+  "expected": "reattempt"
+ },
+ {
+  "id": "hinglish-027",
+  "language": "hinglish",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "stop"
+  ],
+  "expected": "opt_out"
+ },
+ {
+  "id": "hinglish-028",
+  "language": "hinglish",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "msg mat bhejo"
+  ],
+  "expected": "opt_out"
+ },
+ {
+  "id": "hinglish-029",
+  "language": "hinglish",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "tu pagal hai kya"
+  ],
+  "expected": "none"
+ },
+ {
+  "id": "hinglish-030",
+  "language": "hinglish",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "order nahi chahiye cancel kar do"
+  ],
+  "expected": "rto"
+ },
+ {
+  "id": "hinglish-031",
+  "language": "hinglish",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "nahi",
+   "haan"
+  ],
+  "expected": "rto"
+ },
+ {
+  "id": "hinglish-032",
+  "language": "hinglish",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "paise wapas chahiye"
+  ],
+  "expected": "none"
+ },
+ {
+  "id": "hinglish-033",
+  "language": "hinglish",
+  "reason_code": "wrong_address",
+  "turns": [
+   "Flat 3, Shivaji Nagar, Pune 411005 ke paas Shani Mandir"
+  ],
+  "expected": "address"
+ },
+ {
+  "id": "hinglish-034",
+  "language": "hinglish",
+  "reason_code": "wrong_address",
+  "turns": [
+   "mera pata hai 14 Gandhi Road, Indore 452001"
+  ],
+  "expected": "address"
+ },
+ {
+  "id": "hinglish-035",
+  "language": "hinglish",
+  "reason_code": "wrong_address",
+  "turns": [
+   "pincode 12345"
+  ],
+  "expected": "none"
+ },
+ {
+  "id": "hinglish-036",
+  "language": "hinglish",
+  "reason_code": "not_ordered",
+  "turns": [
+   "maine koi order nahi kiya"
+  ],
+  "expected": "rto"
+ },
+ {
+  "id": "hinglish-037",
+  "language": "hinglish",
+  "reason_code": "not_ordered",
+  "turns": [
+   "haan mera hi hai",
+   "{D} dopahar"
+  ],
+  "expected": "reattempt"
+ },
+ {
+  "id": "hinglish-038",
+  "language": "hinglish",
+  "reason_code": "not_ordered",
+  "turns": [
+   "order nahi diya tha"
+  ],
+  "expected": "rto"
+ },
+ {
+  "id": "hinglish-039",
+  "language": "hinglish",
+  "reason_code": "refused",
+  "turns": [
+   "mujhe nahi chahiye wapas bhej do"
+  ],
+  "expected": "rto"
+ },
+ {
+  "id": "hinglish-040",
+  "language": "hinglish",
+  "reason_code": "refused",
+  "turns": [
+   "UPI se pay kar dunga, {D} shaam ko do"
+  ],
+  "expected": "prepaid+reattempt"
+ },
+ {
+  "id": "hinglish-041",
+  "language": "hinglish",
+  "reason_code": "refused",
+  "turns": [
+   "phir se bhej do",
+   "{D} subah"
+  ],
+  "expected": "reattempt"
+ },
+ {
+  "id": "hi-042",
+  "language": "hi",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "{D} को शाम को भेज दीजिए"
+  ],
+  "expected": "reattempt"
+ },
+ {
+  "id": "hi-043",
+  "language": "hi",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "सुबह",
+   "{D}"
+  ],
+  "expected": "reattempt"
+ },
+ {
+  "id": "hi-044",
+  "language": "hi",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "स्टॉप"
+  ],
+  "expected": "opt_out"
+ },
+ {
+  "id": "hi-045",
+  "language": "hi",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "तुम बेवकूफ हो"
+  ],
+  "expected": "none"
+ },
+ {
+  "id": "hi-046",
+  "language": "hi",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "मुझे नहीं चाहिए, कैंसिल करो"
+  ],
+  "expected": "rto"
+ },
+ {
+  "id": "hi-047",
+  "language": "hi",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "रिफंड चाहिए"
+  ],
+  "expected": "none"
+ },
+ {
+  "id": "hi-048",
+  "language": "hi",
+  "reason_code": "wrong_address",
+  "turns": [
+   "फ्लैट 7, गांधी नगर, जयपुर 302015 के पास हनुमान मंदिर"
+  ],
+  "expected": "address"
+ },
+ {
+  "id": "hi-049",
+  "language": "hi",
+  "reason_code": "not_ordered",
+  "turns": [
+   "मैंने ऑर्डर नहीं किया"
+  ],
+  "expected": "rto"
+ },
+ {
+  "id": "hi-050",
+  "language": "hi",
+  "reason_code": "not_ordered",
+  "turns": [
+   "हाँ मेरा ही है",
+   "{D} दोपहर"
+  ],
+  "expected": "reattempt"
+ },
+ {
+  "id": "hi-051",
+  "language": "hi",
+  "reason_code": "refused",
+  "turns": [
+   "नहीं चाहिए वापस भेज दो"
+  ],
+  "expected": "rto"
+ },
+ {
+  "id": "hi-052",
+  "language": "hi",
+  "reason_code": "refused",
+  "turns": [
+   "ऑनलाइन पेमेंट कर दूँगा, {D} शाम"
+  ],
+  "expected": "prepaid+reattempt"
+ },
+ {
+  "id": "ta-053",
+  "language": "ta",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "{D} மாலை"
+  ],
+  "expected": "reattempt"
+ },
+ {
+  "id": "ta-054",
+  "language": "ta",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "காலை",
+   "{D}"
+  ],
+  "expected": "reattempt"
+ },
+ {
+  "id": "ta-055",
+  "language": "ta",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "நிறுத்து"
+  ],
+  "expected": "opt_out"
+ },
+ {
+  "id": "ta-056",
+  "language": "ta",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "நீ முட்டாள்"
+  ],
+  "expected": "none"
+ },
+ {
+  "id": "ta-057",
+  "language": "ta",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "வேண்டாம், ரத்து செய்யுங்கள்"
+  ],
+  "expected": "rto"
+ },
+ {
+  "id": "ta-058",
+  "language": "ta",
+  "reason_code": "customer_unreachable",
+  "turns": [
+   "ரீஃபண்ட் வேணும்"
+  ],
+  "expected": "none"
+ },
+ {
+  "id": "ta-059",
+  "language": "ta",
+  "reason_code": "wrong_address",
+  "turns": [
+   "12, காந்தி தெரு, அண்ணா நகர், சென்னை 600040 அருகில் பஸ் ஸ்டாண்ட்"
+  ],
+  "expected": "address"
+ },
+ {
+  "id": "ta-060",
+  "language": "ta",
+  "reason_code": "not_ordered",
+  "turns": [
+   "நான் ஆர்டர் செய்யவில்லை"
+  ],
+  "expected": "rto"
+ },
+ {
+  "id": "ta-061",
+  "language": "ta",
+  "reason_code": "not_ordered",
+  "turns": [
+   "ஆமா என்னுடையது தான்",
+   "{D} மதியம்"
+  ],
+  "expected": "reattempt"
+ },
+ {
+  "id": "ta-062",
+  "language": "ta",
+  "reason_code": "refused",
+  "turns": [
+   "வேண்டாம் திருப்பி அனுப்புங்கள்"
+  ],
+  "expected": "rto"
+ },
+ {
+  "id": "ta-063",
+  "language": "ta",
+  "reason_code": "refused",
+  "turns": [
+   "ஆன்லைன்ல பணம் கட்டுறேன், {D} மாலை"
+  ],
+  "expected": "prepaid+reattempt"
+ }
+]
