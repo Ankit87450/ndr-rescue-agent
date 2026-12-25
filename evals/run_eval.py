@@ -34,6 +34,17 @@ OUTCOME_ALIASES = {
 }
 
 
+# scenario shorthand -> what the real sandbox sends (reason_code, courier_remark)
+REASON_MAP = {
+    "customer_unreachable": ("CUSTOMER_NOT_REACHABLE", None),
+    "wrong_address": ("ADDRESS_ISSUE", None),
+    "not_ordered": ("CUSTOMER_REFUSED", "Customer says not ordered"),
+    "refused": ("CUSTOMER_REFUSED", "Refused at door"),
+    "cod_not_ready": ("COD_NOT_READY", None),
+    "future": ("FUTURE_DELIVERY_REQUESTED", None),
+}
+
+
 def norm_outcome(v):
     """A scenario's expected outcome as a frozenset of action names."""
     if v is None:
@@ -144,8 +155,11 @@ def main():
 
     rows = []
     for s in scenarios:
-        r = httpx.post(base + "/v1/sandbox/ndr", headers={"Authorization": f"Bearer {key}"}, timeout=30,
-                       json={"reason_code": s["reason_code"], "language": s["language"], "customer_name": "Eval Customer"})
+        code, remark = REASON_MAP.get(s["reason_code"], (s["reason_code"], None))
+        body = {"reason_code": code, "language": s["language"], "customer_name": "Eval Customer"}
+        if s.get("remark") or remark:
+            body["courier_remark"] = s.get("remark") or remark
+        r = httpx.post(base + "/v1/sandbox/ndr", headers={"Authorization": f"Bearer {key}"}, timeout=30, json=body)
         awb = r.json().get("awb")
         cid, _ = agent.start(awb, key, force=True)
         replies = []

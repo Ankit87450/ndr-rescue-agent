@@ -26,7 +26,14 @@ tenants = {}                      # key -> dict(ndrs, shipments, idem)
 hits = defaultdict(deque)
 
 BRANDS = ["Glowkart", "Veda Wellness", "Urban Loom", "Kisan Basket"]
-REASONS = ["customer_not_reachable", "wrong_address", "not_ordered", "customer_refused"]
+REASONS = ["CUSTOMER_NOT_REACHABLE", "ADDRESS_ISSUE", "CUSTOMER_REFUSED", "COD_NOT_READY", "FUTURE_DELIVERY_REQUESTED"]
+REMARKS = {
+    "CUSTOMER_NOT_REACHABLE": ["Phone switched off, no answer at door"],
+    "ADDRESS_ISSUE": ["Pincode mismatch", "Address incomplete, house number missing", "Could not locate, landmark needed"],
+    "CUSTOMER_REFUSED": ["Refused at door", "Customer says not ordered"],
+    "COD_NOT_READY": ["Customer did not have cash"],
+    "FUTURE_DELIVERY_REQUESTED": ["Customer asked to come later"],
+}
 LANGS = ["en", "hi", "hinglish", "ta"]
 NAMES = ["Aarav Mehta", "Priya Nair", "Karthik Raman", "Sneha Gupta", "Imran Sheikh", "Lakshmi Iyer", "Rohit Verma"]
 
@@ -35,16 +42,17 @@ def today():
     return datetime.now(IST).date()
 
 
-def make_ndr(t, reason=None, language=None, name=None):
+def make_ndr(t, reason=None, language=None, name=None, remark=None):
     """Same shape as the real sandbox: data list, nested customer, upper-case reason codes."""
     n = len(t["ndrs"])
+    code = (reason or random.choice(REASONS)).upper()
     awb = "DLV" + uuid.uuid4().hex[:9].upper()
     ndr = {
         "ndr_id": f"NDR{n + 1:08d}",
         "awb": awb,
         "brand": random.choice(BRANDS),
-        "reason_code": (reason or random.choice(REASONS)).upper(),
-        "courier_remark": "Phone switched off, no answer at door",
+        "reason_code": code,
+        "courier_remark": remark or random.choice(REMARKS.get(code, ["Delivery failed"])),
         "attempt_no": 2,
         "attempted_at": datetime.now(IST).isoformat(),
         "payment_mode": "COD",
@@ -59,7 +67,11 @@ def make_ndr(t, reason=None, language=None, name=None):
         "status": "open",
     }
     t["ndrs"].append(ndr)
-    t["ship"][awb] = {"awb": awb, "status": "ndr", "payment_mode": "cod", "address": dict(ndr["address"]), "timeline": []}
+    t["ship"][awb] = {
+        "awb": awb, "brand": ndr["brand"], "status": "NDR", "payment_mode": "COD", "cod_amount": ndr["cod_amount"],
+        "address": dict(ndr["address"]), "next_attempt": None, "opted_out": False,
+        "timeline": [{"at": ndr["attempted_at"], "event": "DELIVERY_FAILED", "detail": code}],
+    }
     return ndr
 
 
@@ -102,7 +114,7 @@ def new_tenant(body: dict):
 @app.post("/v1/sandbox/ndr")
 def sandbox_ndr(body: dict, authorization: str = Header(None)):
     t = tenant(authorization)
-    return make_ndr(t, body.get("reason_code"), body.get("language"), body.get("customer_name"))
+    return make_ndr(t, body.get("reason_code"), body.get("language"), body.get("customer_name"), body.get("courier_remark"))
 
 
 @app.get("/v1/ndr")
@@ -134,6 +146,10 @@ def pincode(pin: str, authorization: str = Header(None)):
     return {"pincode": pin, "valid": pin.isdigit() and len(pin) == 6, "serviceable": ok}
 
 
+def log(s, event, detail):
+    s["timeline"].append({"at": datetime.now(IST).isoformat(), "event": event, "detail": detail})
+
+
 def do_write(awb, kind, body, key, authorization):
     t = tenant(authorization)
     flaky()
@@ -151,22 +167,23 @@ def do_write(awb, kind, body, key, authorization):
             raise HTTPException(422, "date outside window")
         if body.get("slot") not in ("morning", "afternoon", "evening"):
             raise HTTPException(422, "bad slot")
-        s["status"] = "reattempt_scheduled"
-        if any(e["type"] == "reattempt_scheduled" and e["date"] == body["date"] and e["slot"] == body["slot"] for e in s["timeline"]):
+        if (s.get("next_attempt") or {}).get("date") == body["date"] and s["next_attempt"].get("slot") == body["slot"]:
             s["dup_reschedules"] = s.get("dup_reschedules", 0) + 1
-        s["timeline"].append({"type": "reattempt_scheduled", "date": body["date"], "slot": body["slot"], "ts": time.time()})
+        s["status"] = "REATTEMPT_SCHEDULED"
+        s["next_attempt"] = {"date": body["date"], "slot": body["slot"]}
+        log(s, "REATTEMPT_SCHEDULED", f"{body['date']} {body['slot']}")
     elif kind == "address":
         s["address"] = {k: body.get(k) for k in ("line1", "landmark", "city", "pincode")}
-        s["timeline"].append({"type": "address_updated", **s["address"], "ts": time.time()})
+        log(s, "ADDRESS_UPDATED", body.get("pincode"))
     elif kind == "payment-mode":
-        s["payment_mode"] = body.get("mode")
-        s["timeline"].append({"type": "payment_mode_changed", "mode": body.get("mode"), "ts": time.time()})
+        s["payment_mode"] = (body.get("mode") or "").upper()
+        log(s, "PAYMENT_MODE_CHANGED", body.get("mode"))
     elif kind == "rto":
-        s["status"] = "rto"
-        s["timeline"].append({"type": "rto_confirmed", "reason": body.get("reason"), "ts": time.time()})
+        s["status"] = "RTO"
+        log(s, "RTO_CONFIRMED", body.get("reason"))
     elif kind == "opt-out":
         s["opted_out"] = True
-        s["timeline"].append({"type": "opt_out", "ts": time.time()})
+        log(s, "OPT_OUT", "")
     resp = {"ok": True, "awb": awb, "applied": kind}
     if key:
         t["idem"][key] = resp

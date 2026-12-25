@@ -1,22 +1,16 @@
 # Per-brand behaviour. Anything not set falls back to [default].
-# allowed_actions: what the agent may write back for this brand.
-# tone: formal | friendly. languages: languages we are allowed to reply in.
+# allowed_actions: what the agent may write back for this brand (opt_out is always allowed).
+# tone: formal | friendly.  languages: languages we may reply in.
 
 [default]
 tone = "friendly"
 allowed_actions = ["reattempt", "address", "prepaid", "rto"]
 languages = ["en", "hinglish", "hi", "ta"]
 max_reminders = 1
-offer_prepaid = true
 
-[Glowkart]
-tone = "friendly"
+# examples of per-brand overrides, e.g. a brand whose payment gateway isn't wired up:
+# ["Wakefit"]
+# allowed_actions = ["reattempt", "address", "rto"]
 
-["Veda Wellness"]
+["Lenskart Lite"]
 tone = "formal"
-# no prepaid switch for this brand, their payment gateway isn't wired up
-allowed_actions = ["reattempt", "address", "rto"]
-offer_prepaid = false
-
-["Urban Loom"]
-languages = ["en", "hinglish"]

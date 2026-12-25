@@ -59,12 +59,12 @@ def env(tms_server, tmp_path, monkeypatch):
     store = Store(str(tmp_path / "t.db"))
     agent = Agent(store, llm=_NoLLM(), tms_factory=lambda k: TMS(api_key=k, base_url=base, sleep=lambda s: None))
 
-    def new_ndr(reason, lang="en", name="Test Person"):
+    def new_ndr(reason, lang="en", name="Test Person", remark=None):
         r = httpx.post(base + "/v1/sandbox/ndr", headers={"Authorization": f"Bearer {key}"},
-                       json={"reason_code": reason, "language": lang, "customer_name": name}).json()
+                       json={"reason_code": reason, "language": lang, "customer_name": name, "courier_remark": remark}).json()
         for n in server.tenants[key]["ndrs"]:
             if n["awb"] == r["awb"]:
-                n["brand"] = "Glowkart"      # keep brand rules out of the way unless a test sets one
+                n["brand"] = "boAt"      # keep brand rules out of the way unless a test sets one
         return r["awb"]
 
     class E:

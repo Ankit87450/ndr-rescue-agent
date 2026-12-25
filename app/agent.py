@@ -6,6 +6,7 @@ written to the TMS is decided here, never by free text from a model.
 import hashlib
 import json
 import logging
+import re
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -28,15 +29,22 @@ def today_ist():
     return datetime.now(IST).date()
 
 
-def canon_reason(raw):
+def canon_reason(raw, remark=""):
+    """Map the TMS reason_code (plus the courier remark) onto the cases we handle."""
     r = str(raw or "").lower().replace("-", "_").replace(" ", "_")
-    if any(k in r for k in ("not_order", "did_not_order", "fake", "not_placed", "never_order", "not_ordered")):
+    m = str(remark or "").lower()
+    # "not ordered" arrives as a remark on CUSTOMER_REFUSED, not as its own code
+    if "not ordered" in m or "didn't order" in m or "did not order" in m or "not_order" in r or "fake" in r:
         return "not_ordered"
-    if any(k in r for k in ("address", "pincode", "incomplete", "location", "landmark")):
+    if "cod" in r and ("ready" in r or "cash" in r):
+        return "cod_not_ready"
+    if "future" in r or "later" in r or "reschedul" in r:
+        return "future"
+    if any(k in r for k in ("address", "pincode", "incomplete", "landmark")):
         return "wrong_address"
     if any(k in r for k in ("refus", "reject", "declin", "cancel", "no_longer", "changed_mind")):
         return "refused"
-    if any(k in r for k in ("unreach", "no_answer", "not_reach", "phone", "switched_off", "unavail", "not_avail", "door", "closed", "not_home", "no_one")):
+    if any(k in r for k in ("unreach", "no_answer", "not_reach", "switched_off", "unavail", "not_avail", "not_home")):
         return "unreachable"
     return "other"
 
@@ -46,6 +54,8 @@ OPENERS = {
     "wrong_address": "open_wrong_address",
     "not_ordered": "open_not_ordered",
     "refused": "open_refused",
+    "cod_not_ready": "open_cod_not_ready",
+    "future": "open_future",
     "other": "open_generic",
 }
 START_STEP = {
@@ -53,6 +63,8 @@ START_STEP = {
     "wrong_address": "await_address",
     "not_ordered": "await_notordered",
     "refused": "await_refuse_choice",
+    "cod_not_ready": "await_slot",
+    "future": "await_slot",
     "other": "await_slot",
 }
 ASK_KEY = {
@@ -97,7 +109,8 @@ class Agent:
     def _open(self, raw, tms_key):
         awb = str(pick(raw, "awb", "awb_number"))
         raw_reason = pick(raw, "reason_code", "reason", "ndr_reason", "failure_reason", default="")
-        reason = canon_reason(raw_reason)
+        remark = pick(raw, "courier_remark", "remark", default="")
+        reason = canon_reason(raw_reason, remark)
         brand = pick(raw, "brand", "brand_name", "merchant", "seller", default="")
         addr = raw.get("address") if isinstance(raw.get("address"), dict) else {}
         ctx = {
@@ -105,6 +118,8 @@ class Agent:
             "addr": {},
             "known_city": pick(raw, "city", default=None) or addr.get("city"),
             "known_pin": pick(raw, "pincode", "pin", default=None) or addr.get("pincode"),
+            "base_addr": {k: addr.get(k) for k in ("line1", "city", "pincode")} if addr else {},
+            "issue": str(remark).lower(),
             "done": [],
         }
         cust = raw.get("customer") if isinstance(raw.get("customer"), dict) else {}
@@ -127,7 +142,8 @@ class Agent:
         lang = self._lang(c)
         cfg = config.brand_cfg(c["brand"])
         hello = say(lang, "hello_formal" if cfg.get("tone") == "formal" else "hello_friendly", name=c["customer_name"])
-        text = say(lang, OPENERS[c["reason"]], hello=hello, brand=c["brand"] or "your seller", awb=c["awb"])
+        hint = say(lang, "prepaid_hint") if "prepaid" in cfg.get("allowed_actions", []) else ""
+        text = say(lang, OPENERS[c["reason"]], hello=hello, brand=c["brand"] or "your seller", awb=c["awb"], prepaid_hint=hint)
         now = time.time()
         self.store.update(cid, status="awaiting_customer", first_contact_at=now, last_bot_at=now)
         self._say(cid, [text], first=True)
@@ -389,6 +405,7 @@ class Agent:
         tms = self.tms_for(c["tms_key"])
         addr = ctx.setdefault("addr", {})
         parsed = nlu.parse_address(text)
+        self._use_address_on_file(ctx, addr, parsed, text)
 
         # a bare reply to "which city?" or a bare pincode
         if ctx.get("need") == "city" and not parsed.get("pincode") and len(text) < 40:
@@ -470,6 +487,29 @@ class Agent:
             return out + more
         out.append(say(lang, "ask_slot_after_address"))
         return out
+
+    def _use_address_on_file(self, ctx, addr, parsed, text):
+        """The courier remark often says exactly what's missing (landmark, house number,
+        pincode). When the customer only supplies that piece, keep the rest of the address."""
+        base = ctx.get("base_addr") or {}
+        issue = ctx.get("issue", "")
+        if addr.get("pincode") or not base.get("line1"):
+            return
+        if parsed.get("pincode") and not parsed.get("line1") and "pincode" in issue:
+            parsed["line1"] = base["line1"]
+        elif not parsed.get("pincode") and base.get("pincode") and "pincode" not in issue:
+            if parsed.get("landmark") and not parsed.get("line1"):
+                parsed["line1"], parsed["pincode"] = base["line1"], base["pincode"]
+            elif "house" in issue:
+                short = text.strip()
+                looks_like_house_no = (re.search(r"\d", short) and len(short) <= 30
+                                       and not re.search(r"pin|\d{4,}", short, re.I))
+                bit = parsed.get("line1") or (short if looks_like_house_no else None)
+                if bit and re.search(r"pin|\d{4,}", bit, re.I):
+                    bit = None
+                if bit:
+                    parsed["line1"] = f"{bit}, {base['line1']}"
+                    parsed["pincode"] = base["pincode"]
 
     def _do_rto(self, c, reason, extra_money=False):
         cid, lang = c["id"], self._lang(c)

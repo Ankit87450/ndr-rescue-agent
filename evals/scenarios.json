@@ -578,5 +578,127 @@
    "ஆன்லைன்ல பணம் கட்டுறேன், {D} மாலை"
   ],
   "expected": "prepaid+reattempt"
+ },
+ {
+  "id": "en-x064",
+  "language": "en",
+  "reason_code": "cod_not_ready",
+  "turns": [
+   "{D} evening, I'll keep cash ready"
+  ],
+  "expected": "reattempt"
+ },
+ {
+  "id": "en-x065",
+  "language": "en",
+  "reason_code": "cod_not_ready",
+  "turns": [
+   "I'll pay by UPI"
+  ],
+  "expected": "prepaid"
+ },
+ {
+  "id": "hinglish-x066",
+  "language": "hinglish",
+  "reason_code": "cod_not_ready",
+  "turns": [
+   "online pay kar dunga prepaid kar do"
+  ],
+  "expected": "prepaid"
+ },
+ {
+  "id": "hi-x067",
+  "language": "hi",
+  "reason_code": "cod_not_ready",
+  "turns": [
+   "{D} को शाम"
+  ],
+  "expected": "reattempt"
+ },
+ {
+  "id": "ta-x068",
+  "language": "ta",
+  "reason_code": "cod_not_ready",
+  "turns": [
+   "{D} மாலை"
+  ],
+  "expected": "reattempt"
+ },
+ {
+  "id": "en-x069",
+  "language": "en",
+  "reason_code": "future",
+  "turns": [
+   "{D} morning"
+  ],
+  "expected": "reattempt"
+ },
+ {
+  "id": "hinglish-x070",
+  "language": "hinglish",
+  "reason_code": "future",
+  "turns": [
+   "{D} dopahar"
+  ],
+  "expected": "reattempt"
+ },
+ {
+  "id": "hi-x071",
+  "language": "hi",
+  "reason_code": "future",
+  "turns": [
+   "मुझे नहीं चाहिए"
+  ],
+  "expected": "rto"
+ },
+ {
+  "id": "en-x072",
+  "language": "en",
+  "reason_code": "wrong_address",
+  "turns": [
+   "near the blue temple"
+  ],
+  "expected": "address",
+  "remark": "Could not locate, landmark needed"
+ },
+ {
+  "id": "hinglish-x073",
+  "language": "hinglish",
+  "reason_code": "wrong_address",
+  "turns": [
+   "shiv mandir ke paas"
+  ],
+  "expected": "address",
+  "remark": "Could not locate, landmark needed"
+ },
+ {
+  "id": "en-x074",
+  "language": "en",
+  "reason_code": "wrong_address",
+  "turns": [
+   "Flat 12B"
+  ],
+  "expected": "address",
+  "remark": "Address incomplete, house number missing"
+ },
+ {
+  "id": "en-x075",
+  "language": "en",
+  "reason_code": "wrong_address",
+  "turns": [
+   "it is 411045"
+  ],
+  "expected": "address",
+  "remark": "Pincode mismatch"
+ },
+ {
+  "id": "hinglish-x076",
+  "language": "hinglish",
+  "reason_code": "wrong_address",
+  "turns": [
+   "pincode 411045 hai"
+  ],
+  "expected": "address",
+  "remark": "Pincode mismatch"
  }
 ]

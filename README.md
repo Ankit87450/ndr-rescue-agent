@@ -47,6 +47,15 @@ The second call returns after any TMS write-back has finished, including retries
 - `app/pii.py`: masks phone, email, pincode, long digit runs and names before prompts and in log output.
 - `config/brands.toml`: tone, languages, allowed actions per brand.
 
+### The five failure reasons in the sandbox
+| reason_code | opening | what the agent collects |
+|---|---|---|
+| `CUSTOMER_NOT_REACHABLE` | "couldn't reach you" | day + slot |
+| `ADDRESS_ISSUE` | asks for what's missing | address, landmark, pincode; uses the address on file for the rest (remarks: pincode mismatch / house number missing / landmark needed) |
+| `CUSTOMER_REFUSED` | "refused at door", or "reported not ordered" when the courier remark says so | RTO on a clear no, otherwise a new slot, prepaid or an address fix |
+| `COD_NOT_READY` | "cash wasn't ready", offers prepaid | day + slot, or switch to prepaid |
+| `FUTURE_DELIVERY_REQUESTED` | "you asked for later" | day + slot |
+
 ### Behaviour worth knowing
 - Complete, valid input is written to the TMS straight away and confirmed in the reply. A bare "no" to a reschedule question asks "send it back?" first, since RTO is hard to undo. An explicit "I don't want it" or "I never ordered this" goes straight to RTO.
 - Pincodes are checked against `/v1/pincodes/{pin}` before an address is written.
@@ -58,8 +67,8 @@ The second call returns after any TMS write-back has finished, including retries
 
 ## Tests and evals
 ```bash
-pytest -q tests                  # 18 tests against the mock TMS, including 30% 500s and 40% lost responses
-python -m evals.run_eval         # 63 built-in scenarios, accuracy by language and reason, cost per rescued
+pytest -q tests                  # 24 tests against the mock TMS, including 30% 500s and 40% lost responses
+python -m evals.run_eval         # 76 built-in scenarios, accuracy by language and reason, cost per rescued
 python -m evals.run_eval --file path/to/conversations.json --tms-url $TMS_BASE_URL --tms-key $TMS_API_KEY
 ```
 The built-in scenarios were written by hand for this repo, so a high score there says the rules do what I meant, not how they will do on the 300 sample conversations. Run `--file` on the pack and read the misses.

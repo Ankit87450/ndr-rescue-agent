@@ -20,6 +20,9 @@ DAY_NAMES = {
 
 T = {
     "en": {
+        "open_cod_not_ready": "{hello} this is {brand}'s delivery team. We came to deliver your order (AWB {awb}) but cash wasn't ready. When should we try again? Any day in the next 3 days (not Sunday), morning, afternoon or evening.{prepaid_hint}",
+        "open_future": "{hello} this is {brand}'s delivery team. You asked us to deliver your order (AWB {awb}) later. Which day and time suits you? Any day in the next 3 days (not Sunday), morning, afternoon or evening.",
+        "prepaid_hint": " Or if you'd rather pay online now, just reply 'prepaid'.",
         "prepaid_na": "Prepaid isn't available for this order, so it stays cash on delivery.",
         "hello_friendly": "Hi {name},",
         "hello_formal": "Dear {name},",
@@ -71,6 +74,9 @@ T = {
         "summary_optout": "you're opted out of messages.",
     },
     "hinglish": {
+        "open_cod_not_ready": "{hello} main {brand} ki delivery team se hoon. Aapka order (AWB {awb}) deliver karne gaye the par cash ready nahi tha. Dobara kab try karein? Agle 3 din mein koi din (Sunday nahi), subah, dopahar ya shaam.{prepaid_hint}",
+        "open_future": "{hello} main {brand} ki delivery team se hoon. Aapne order (AWB {awb}) baad mein deliver karne ko kaha tha. Kaunsa din aur time theek rahega? Agle 3 din mein se (Sunday nahi), subah, dopahar ya shaam.",
+        "prepaid_hint": " Ya agar abhi online pay karna chahein to bas 'prepaid' likh dijiye.",
         "prepaid_na": "Is order ke liye prepaid available nahi hai, to ye cash on delivery hi rahega.",
         "hello_friendly": "Hi {name},",
         "hello_formal": "Namaste {name} ji,",
@@ -122,6 +128,9 @@ T = {
         "summary_optout": "aap messages se opt out hain.",
     },
     "hi": {
+        "open_cod_not_ready": "{hello} मैं {brand} की डिलीवरी टीम से बोल रहा हूँ। आपका ऑर्डर (AWB {awb}) देने गए थे पर कैश तैयार नहीं था। दोबारा कब कोशिश करें? अगले 3 दिनों में कोई दिन (रविवार नहीं), सुबह, दोपहर या शाम।{prepaid_hint}",
+        "open_future": "{hello} मैं {brand} की डिलीवरी टीम से बोल रहा हूँ। आपने ऑर्डर (AWB {awb}) बाद में डिलीवर करने को कहा था। कौन सा दिन और समय ठीक रहेगा? अगले 3 दिनों में से (रविवार नहीं), सुबह, दोपहर या शाम।",
+        "prepaid_hint": " या अभी ऑनलाइन भुगतान करना चाहें तो बस 'प्रीपेड' लिख दीजिए।",
         "prepaid_na": "इस ऑर्डर के लिए प्रीपेड उपलब्ध नहीं है, इसलिए यह कैश ऑन डिलीवरी ही रहेगा।",
         "hello_friendly": "नमस्ते {name},",
         "hello_formal": "आदरणीय {name} जी,",
@@ -173,6 +182,9 @@ T = {
         "summary_optout": "आप संदेशों से ऑप्ट-आउट हैं।",
     },
     "ta": {
+        "open_cod_not_ready": "{hello} நான் {brand} டெலிவரி குழுவிலிருந்து பேசுகிறேன். உங்கள் ஆர்டரை (AWB {awb}) டெலிவரி செய்ய வந்தோம், ஆனால் பணம் தயாராக இல்லை. மீண்டும் எப்போது முயற்சிக்கலாம்? அடுத்த 3 நாட்களில் ஒரு நாள் (ஞாயிறு இல்லை), காலை, மதியம் அல்லது மாலை.{prepaid_hint}",
+        "open_future": "{hello} நான் {brand} டெலிவரி குழுவிலிருந்து பேசுகிறேன். உங்கள் ஆர்டரை (AWB {awb}) பிறகு டெலிவரி செய்யச் சொன்னீர்கள். எந்த நாள், எந்த நேரம் வசதி? அடுத்த 3 நாட்களில் (ஞாயிறு இல்லை), காலை, மதியம் அல்லது மாலை.",
+        "prepaid_hint": " அல்லது இப்போதே ஆன்லைனில் செலுத்த விரும்பினால் 'ப்ரீபெய்ட்' என்று பதிலளியுங்கள்.",
         "prepaid_na": "இந்த ஆர்டருக்கு ப்ரீபெய்ட் இல்லை, எனவே கேஷ் ஆன் டெலிவரியாகவே இருக்கும்.",
         "hello_friendly": "வணக்கம் {name},",
         "hello_formal": "அன்புள்ள {name},",

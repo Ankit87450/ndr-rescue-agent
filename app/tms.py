@@ -214,20 +214,24 @@ def _route(awb, action, p):
     raise ValueError(action)
 
 
-def evidence_in(shipment, action, p):
-    """Does the shipment record already show this change? The docs don't give the
-    timeline schema, so look for the values we sent anywhere in the document."""
-    blob = json.dumps(shipment, default=str).lower()
+def evidence_in(sh, action, p):
+    """Does the shipment already show this change? Used when a write's outcome is unknown.
+    Timeline entries look like {at, event, detail}; other fields are checked directly."""
+    blob = json.dumps(sh, default=str).lower()
+    events = " ".join(f"{e.get('event', '')} {e.get('detail', '')}".lower()
+                      for e in (sh.get("timeline") or []) if isinstance(e, dict))
     if action == "reattempt":
-        return p["date"] in blob and p["slot"].lower() in blob
+        na = json.dumps(sh.get("next_attempt"), default=str).lower()
+        return (p["date"] in na and p["slot"].lower() in na) or (p["date"] in blob and p["slot"].lower() in blob)
     if action == "address":
-        return str(p.get("pincode", "")) in blob and str(p.get("line1", "")).lower()[:20] in blob
+        a = json.dumps(sh.get("address"), default=str).lower()
+        return str(p.get("pincode", "")) in a and str(p.get("line1", "")).lower()[:20] in a
     if action == "prepaid":
-        return "prepaid" in blob
+        return str(sh.get("payment_mode", "")).lower() == "prepaid"
     if action == "rto":
-        return "rto" in blob
+        return "rto" in str(sh.get("status", "")).lower() or "rto" in events
     if action == "opt_out":
-        return "opt" in blob and "out" in blob
+        return sh.get("opted_out") is True or "opt_out" in events or "opted_out" in events
     return False
 
 
