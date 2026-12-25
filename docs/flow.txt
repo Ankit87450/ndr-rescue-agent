@@ -1,0 +1,4 @@
+NDR event -> pick opening by reason -> customer replies -> parse (rules, then LLM fallback)
+ -> validate (date window, pincode) -> queue write (idempotency key) -> TMS
+ -> on unknown result: read shipment back, else keep in outbox and retry
+ -> reply + timeline event
