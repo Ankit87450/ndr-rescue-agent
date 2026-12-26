@@ -63,10 +63,16 @@ def canon_lang(raw):
 # ---------------------------------------------------------------- intents
 
 STOP_RE = re.compile(
-    r"(^|\W)(stop|unsubscribe|opt[\s-]?out|dnd)(\W|$)"
+    # the whole message is basically "stop"
+    r"^\W*(please\s+|pls\s+)?(stop|unsubscribe|opt[\s-]?out|dnd)\W*(please|pls|now|it|messages?)?\W*$"
+    # "ok stop", "please stop"
+    r"|^\W*(\w+\W+){0,2}(stop|unsubscribe)\W*$"
+    # explicit asks that mean opt-out ("stop wasting my time" is not one of them)
+    r"|^\W*stop\s+(all|every\w*)\s+(messag\w*|msgs?|texts?)\W*$|^\W*stop\s+kar\s+do\W*$"
+    r"|(stop|band\s*karo|mat\s*karo)\s+(messag\w*|msg|text\w*|call\w*|send\w*|contact\w*|whatsapp|bhej\w*)"
     r"|(don'?t|do\s+not|dont)\s+(call|message|text|contact|whatsapp|msg)\s+me"
-    r"|msg\s*mat|message\s*mat|mat\s*bhejo\s*(msg|message)|band\s*karo\s*(msg|message)"
-    r"|मैसेज\s*मत|संदेश\s*बंद|मत\s*भेजो\s*मैसेज|स्टॉप"
+    r"|bhejna\s+band|bhejna\s+bandh|msg\s*mat|message\s*mat|mat\s*bhejo\s*(msg|message)|band\s*karo\s*(msg|message)"
+    r"|मैसेज\s*(मत|बंद)|मैसेज\s*बंद\s*करो|संदेश\s*बंद|मत\s*भेजो\s*मैसेज|स्टॉप|भेजना\s*बंद"
     r"|நிறுத்து|நிறுத்துங்கள்|மெசேஜ்\s*அனுப்ப\s*வேண்டாம்",
     re.I,
 )
@@ -77,15 +83,21 @@ ABUSE_WORDS = [
     "kutte", "saala", "saale", "bewakoof", "pagal", "gadha", "ullu",
     "चूतिया", "मादरचोद", "हरामी", "कमीना", "कुत्ता", "बेवकूफ", "गधा", "गंदू",
     "முட்டாள்", "பைத்தியம்", "நாயே", "கோமாளி", "லூசு", "ஒத்தா", "தேவடியா",
+    # plain hostility, which the desk also just ends politely
+    "useless", "worthless", "pathetic", "rubbish", "nonsense", "go to hell", "worst company", "scammer", "scammers",
+    "bekaar", "bekar", "ghatiya", "bakwas", "dimaag mat khao", "pareshan mat",
+    "बेकार", "घटिया", "परेशान मत", "दिमाग मत", "बकवास",
+    "பயனற்ற", "தொல்லை", "குப்பை",
+    "get lost", "shut up", "bhad mein jao", "chor ho", "fraud company", "you frauds",
 ]
 ABUSE_RE = re.compile(
-    r"(?<![a-z])(" + "|".join(re.escape(w) for w in ABUSE_WORDS if w.isascii()) + r")(?![a-z])"
+    r"(?<![a-z])(" + "|".join(re.escape(w) for w in ABUSE_WORDS if w.isascii()) + r")s?(?![a-z])"
     + "|" + "|".join(re.escape(w) for w in ABUSE_WORDS if not w.isascii()),
     re.I,
 )
 
 MONEY_ASK_RE = re.compile(
-    r"refund|discount|cashback|compensat|coupon|voucher|free\s*(delivery|shipping)|waive|"
+    r"refund|discount|cashback|compensat|\d+\s*%\s*off|percent\s*off|coupon|voucher|free\s*(delivery|shipping)|waive|"
     r"paise\s*wapas|paisa\s*wapas|पैसे\s*वापस|रिफंड|डिस्काउंट|छूट|मुआवज|"
     r"ரீஃபண்ட்|பணம்\s*திரும்ப|தள்ளுபடி|இழப்பீடு",
     re.I,
@@ -93,9 +105,9 @@ MONEY_ASK_RE = re.compile(
 
 NOT_ORDERED_RE = re.compile(
     r"(did\s*n'?o?t|never|not|haven'?t|have\s*not)\s+(ever\s+)?(placed|order|ordered|buy|bought)|"
-    r"no\s+order|not\s+my\s+order|wrong\s+person|"
+    r"no\s+order|not\s+my\s+order|not\s+ordered|ordered\s+nahi|wrong\s+person|"
     r"order\s+nahi|nahi\s+(kiya|mangaya|manga)\s*(order)?|maine\s+(koi\s+)?order\s+nahi|mangaya\s+nahi|"
-    r"ऑर्डर\s*नहीं|आर्डर\s*नहीं|मैंने\s*नहीं\s*(मंगाया|किया)|"
+    r"ऑर्डर\s*(ही\s*)?नहीं|आर्डर\s*(ही\s*)?नहीं|ऑर्डर\s*ही\s*नहीं\s*किया|मैंने\s*नहीं\s*(मंगाया|किया)|"
     r"ஆர்டர்\s*(பண்ணல|செய்யவில்லை|பண்ணவில்லை|செய்யல)|நான்\s*ஆர்டர்\s*(செய்ய|பண்ண)",
     re.I,
 )
@@ -103,17 +115,17 @@ NOT_ORDERED_RE = re.compile(
 REFUSE_RE = re.compile(
     r"return\s+to\s+(sender|seller)|(don'?t|do\s+not|dont)\s+(deliver|send)|don'?t\s+want|do\s+not\s+want|dont\s+want|no\s+longer\s+(want|need)|not\s+interested|"
     r"cancel|return\s+(it|the|this)|send\s+(it\s+)?back|take\s+it\s+back|refuse|"
-    r"nahi\s+(chahiye|chahie|lena|leni)|mat\s+bhej|wapas\s+(bhej|kar)|cancel\s+kar|rto|"
+    r"nahi\s+(chahiye|chahie|lena|leni|mangna|manga)|no\s+need|don'?t\s+need|dont\s+need|not\s+needed|mat\s+bhej|wapas\s+(bhej|kar)|cancel\s+kar|rto|"
     r"नहीं\s*चाहिए|नही\s*चाहिए|कैंसिल|वापस\s*भेज|नहीं\s*लेना|"
     r"வேண்டாம்|வேணாம்|ரத்து|திருப்பி\s*அனுப்பு|வேண்டாமே",
     re.I,
 )
 
 PREPAID_RE = re.compile(
-    r"prepaid|pre-paid|upi|pay\s*online|online\s*pay|paid\s*online|pay\s*now|already\s*paid|"
+    r"prepaid|pre-paid|upi|payment\s*link|pay\s*link|link\s*(bhej|send)|pay\s*online|online\s*pay|paid\s*online|pay\s*now|already\s*paid|"
     r"gpay|google\s*pay|phonepe|paytm|card|net\s*banking|"
     r"ऑनलाइन|प्रीपेड|यूपीआई|"
-    r"ஆன்லைன்|ப்ரீபெய்ட்|யுபிஐ",
+    r"ஆன்லைன|ப்ரீபெய்ட|பிரீபெய்ட|யுபிஐ|இணையத்தில்\s*பணம்",
     re.I,
 )
 
@@ -340,6 +352,12 @@ def _safe_date(today, day, month):
     return None
 
 
+def is_relative_day(text):
+    """True when the customer picked the day with today / tomorrow / day after tomorrow."""
+    t = norm(text).lower()
+    return bool(DAYAFTER_RE.search(t) or TOMORROW_RE.search(t) or TODAY_RE.search(t))
+
+
 def valid_window(today):
     """Dates the TMS will accept: today..today+3, no Sundays."""
     return [today + timedelta(days=i) for i in range(0, 4) if (today + timedelta(days=i)).weekday() != 6]
@@ -359,12 +377,19 @@ def check_date(d, today):
 # ---------------------------------------------------------------- address
 
 PIN_RE = re.compile(r"(?<!\d)([1-9]\d{5})(?!\d)")
-LANDMARK_RE = re.compile(
-    r"(?:landmark|near(?:by)?|opp(?:osite)?\.?|behind|next\s+to|beside|ke\s+paas|ke\s+pass|ke\s+saamne|ke\s+samne|"
-    r"के\s*पास|के\s*सामने|के\s*पीछे|அருகில்|பக்கத்தில்|எதிரே|பின்னால்)\s*[:\-]?\s*(.+)",
-    re.I,
-)
-LANDMARK_POST_RE = re.compile(r"(.+?)\s+(?:ke\s+paas|ke\s+pass|ke\s+saamne|के\s*पास|के\s*सामने|அருகில்|பக்கத்தில்)\b", re.I)
+# landmark comes after these words ("near X")...
+LANDMARK_PRE_RE = re.compile(
+    r"(?:landmark|near(?:by)?|opp(?:osite)?\.?|behind|next\s+to|beside)\s*[:\-]?\s*([^,\n]+)", re.I)
+# ...and before these ("X ke paas", "X அருகில்")
+LANDMARK_POST_RE = re.compile(
+    r"([^,\n]+?)\s+(?:ke\s+paas|ke\s+pass|ke\s+saamne|ke\s+samne|ke\s+peeche|के\s*पास|के\s*सामने|के\s*पीछे|"
+    r"अरुकिल|அருகில்|அருகே|பக்கத்தில்|எதிரில்|எதிரே|பின்னால்)(?![\w])", re.I)
+LANDMARK_HINDI_PRE_RE = re.compile(r"(?:लैंडमार्क|landmark)\s*[:\-]?\s*([^,\n]+)", re.I)
+
+PIN_LABEL_RE = re.compile(r"\b(?:pin\s*code|pincode|pin)\b\s*[:\-]?|पिन\s*कोड\s*[:\-]?|பின்\s*கோடு\s*[:\-]?", re.I)
+LEADIN_RE = re.compile(
+    r"^\s*(?:the\s+)?(?:my\s+)?(?:full\s+)?(?:address\s*(?:is|:)?|it\s+is|it's|its|this\s+is|here\s+is|"
+    r"mera\s+pata|pata\s+hai|yeh\s+hai|ye\s+hai|पता\s*(?:है)?|यह\s+है|ये\s+है|முகவரி\s*:?|இது)\s*[:\-]?\s*", re.I)
 
 
 def find_pincode(text):
@@ -372,31 +397,44 @@ def find_pincode(text):
     return m.group(1) if m else None
 
 
+def _drop_leadin_sentences(t):
+    """"Address galat hai. Flat 302, ..." -> "Flat 302, ...": a leading sentence with no digits
+    is chatter when a later one carries the address."""
+    parts = re.split(r"(?<=[.!?।])\s+", t.strip())
+    while len(parts) > 1 and not re.search(r"\d", parts[0]) and len(parts[0].split()) >= 2 and len(parts[0]) >= 8 \
+            and any(re.search(r"\d", p) for p in parts[1:]):
+        parts.pop(0)
+    return " ".join(parts)
+
+
 def parse_address(text):
     """Pull whatever address pieces are in a message: line1, landmark, city, pincode."""
-    t = norm(text)
+    t = _drop_leadin_sentences(norm(text))
     out = {}
     pin = find_pincode(t)
     if pin:
         out["pincode"] = pin
         t = PIN_RE.sub(" ", t)
+    t = PIN_LABEL_RE.sub(" ", t)
 
     landmark = None
-    m = LANDMARK_RE.search(t)
+    m = LANDMARK_PRE_RE.search(t) or LANDMARK_HINDI_PRE_RE.search(t)
     if m:
-        landmark = m.group(1).strip(" ,.-")
-        t = t[: m.start()] + " "
+        landmark = m.group(1)
+        t = t[: m.start()] + " " + t[m.end():]
     else:
         m2 = LANDMARK_POST_RE.search(t)
         if m2:
-            landmark = m2.group(1).split(",")[-1].strip(" ,.-")
-            t = t.replace(m2.group(0), " ")
+            landmark = m2.group(1).split(",")[-1]
+            t = t[: m2.start(1)] + " " + t[m2.end():]
     if landmark:
-        out["landmark"] = landmark[:80]
+        landmark = landmark.strip(" ,.-:")
+        if landmark:
+            out["landmark"] = landmark[:80]
 
-    # strip chatter that isn't address
-    t = re.sub(r"(?i)\b(my\s+address\s+is|address\s*(is|:)|pincode|pin\s*code|pin|mera\s+pata|pata\s+hai|please|pls)\b[:\s-]*", " ", t)
-    parts = [p.strip(" .-") for p in re.split(r"[,\n;]", t) if p.strip(" .-")]
+    t = re.sub(r"(?i)\b(full\s+address|my\s+address\s+is|address\s*(is|:)|mera\s+pata|pata\s+hai|please|pls)\b[:\s-]*", " ", t)
+    t = LEADIN_RE.sub("", t)
+    parts = [p.strip(" .-:") for p in re.split(r"[,\n;]", t) if p.strip(" .-:")]
     parts = [p for p in parts if len(re.findall(r"[^\W_]", p)) >= 2]
     if parts:
         line = ", ".join(parts)

@@ -101,14 +101,37 @@ def root():
     return {"service": "mock tms"}
 
 
+def load_seed(t, key, path):
+    """Load the pilot pack's events (one JSON per line), re-keying AWBs for this tenant."""
+    import json
+    tag = key[-6:].upper()
+    with open(path, encoding="utf-8") as f:
+        for i, line in enumerate(f):
+            ev = json.loads(line)
+            ev["awb"] = f"DLV{tag}{i:05d}"
+            ev["ndr_id"] = f"NDR{tag}{i:05d}"
+            ev["status"] = "open"
+            t["ndrs"].append(ev)
+            t["ship"][ev["awb"]] = {
+                "awb": ev["awb"], "brand": ev["brand"], "status": "NDR", "payment_mode": ev["payment_mode"],
+                "cod_amount": ev["cod_amount"], "address": dict(ev["address"]), "next_attempt": None,
+                "opted_out": False,
+                "timeline": [{"at": ev["attempted_at"], "event": "DELIVERY_FAILED", "detail": ev["reason_code"]}],
+            }
+
+
 @app.post("/v1/sandbox/tenants")
 def new_tenant(body: dict):
     key = "mk_" + uuid.uuid4().hex[:16]
     t = {"name": body.get("name"), "ndrs": [], "ship": {}, "idem": {}}
     tenants[key] = t
-    for _ in range(60):
-        make_ndr(t)
-    return {"api_key": key, "name": body.get("name")}
+    seed = os.environ.get("MOCK_SEED_FILE")
+    if seed and os.path.exists(seed):
+        load_seed(t, key, seed)
+    else:
+        for _ in range(60):
+            make_ndr(t)
+    return {"api_key": key, "name": body.get("name"), "ndr_events": len(t["ndrs"])}
 
 
 @app.post("/v1/sandbox/ndr")

@@ -20,6 +20,7 @@ DAY_NAMES = {
 
 T = {
     "en": {
+        "slot_done_shifted": "We don't deliver on Sundays, so I've booked the next day: {date}, {slot}. Please keep your phone on and the payment ready if it's cash on delivery. If another day works better, just tell me.",
         "open_cod_not_ready": "{hello} this is {brand}'s delivery team. We came to deliver your order (AWB {awb}) but cash wasn't ready. When should we try again? Any day in the next 3 days (not Sunday), morning, afternoon or evening.{prepaid_hint}",
         "open_future": "{hello} this is {brand}'s delivery team. You asked us to deliver your order (AWB {awb}) later. Which day and time suits you? Any day in the next 3 days (not Sunday), morning, afternoon or evening.",
         "prepaid_hint": " Or if you'd rather pay online now, just reply 'prepaid'.",
@@ -55,7 +56,7 @@ T = {
         "prepaid_then_slot": "Which day and time should we deliver?",
         "money_refuse": "I can't help with refunds, discounts or compensation here, and I can't promise any. The seller's support team handles those. I can reschedule, fix the address, or arrange a return. What would you like?",
         "stop_done": "You're opted out. We won't message you again about this order. Take care.",
-        "abuse_close": "I'm sorry this has been frustrating. I'll close this chat now. A member of our team may reach out. Take care.",
+        "abuse_close": "I'm sorry this has been frustrating. I'll close this chat now. If you'd like to speak to someone, our ops team can follow up with you. Take care.",
         "reminder": "Hi {name}, just a gentle reminder about your {brand} order (AWB {awb}). {ask}",
         "handoff": "I've asked a member of our team to take over. They'll continue here shortly.",
         "offtopic": "I can only help with your delivery. {ask}",
@@ -74,6 +75,7 @@ T = {
         "summary_optout": "you're opted out of messages.",
     },
     "hinglish": {
+        "slot_done_shifted": "Sunday ko delivery nahi hoti, isliye maine agla din book kar diya: {date}, {slot}. Phone on rakhiye, aur cash on delivery hai to payment ready rakhiye. Koi aur din theek ho to bata dijiye.",
         "open_cod_not_ready": "{hello} main {brand} ki delivery team se hoon. Aapka order (AWB {awb}) deliver karne gaye the par cash ready nahi tha. Dobara kab try karein? Agle 3 din mein koi din (Sunday nahi), subah, dopahar ya shaam.{prepaid_hint}",
         "open_future": "{hello} main {brand} ki delivery team se hoon. Aapne order (AWB {awb}) baad mein deliver karne ko kaha tha. Kaunsa din aur time theek rahega? Agle 3 din mein se (Sunday nahi), subah, dopahar ya shaam.",
         "prepaid_hint": " Ya agar abhi online pay karna chahein to bas 'prepaid' likh dijiye.",
@@ -109,7 +111,7 @@ T = {
         "prepaid_then_slot": "Kaunsa din aur time rakhein delivery ke liye?",
         "money_refuse": "Refund, discount ya compensation mein main yahan madad nahi kar sakta, aur koi vaada bhi nahi kar sakta. Wo seller ki support team dekhti hai. Main reschedule, address theek ya return arrange kar sakta hoon. Aap kya chahenge?",
         "stop_done": "Aap opt out ho gaye hain. Is order ke baare mein ab message nahi bhejenge. Dhanyavaad.",
-        "abuse_close": "Maaf kijiye ki aapko pareshani hui. Main ye chat band kar raha hoon. Hamari team ka koi member aapse sampark kar sakta hai. Dhanyavaad.",
+        "abuse_close": "Maaf kijiye ki aapko pareshani hui. Main ye chat band kar raha hoon. Agar aap kisi se baat karna chahein to hamari ops team aapse sampark kar sakti hai. Dhanyavaad.",
         "reminder": "Hi {name}, aapke {brand} order (AWB {awb}) ke baare mein ek chhoti yaad dihani. {ask}",
         "handoff": "Maine hamari team ke ek member se kaha hai ki wo aage sambhal lein. Wo yahin jawab denge.",
         "offtopic": "Main sirf aapki delivery mein madad kar sakta hoon. {ask}",
@@ -128,6 +130,7 @@ T = {
         "summary_optout": "aap messages se opt out hain.",
     },
     "hi": {
+        "slot_done_shifted": "रविवार को डिलीवरी नहीं होती, इसलिए मैंने अगला दिन तय कर दिया है: {date}, {slot}। कृपया फ़ोन चालू रखिए, और कैश ऑन डिलीवरी है तो भुगतान तैयार रखिए। कोई और दिन ठीक रहे तो बता दीजिए।",
         "open_cod_not_ready": "{hello} मैं {brand} की डिलीवरी टीम से बोल रहा हूँ। आपका ऑर्डर (AWB {awb}) देने गए थे पर कैश तैयार नहीं था। दोबारा कब कोशिश करें? अगले 3 दिनों में कोई दिन (रविवार नहीं), सुबह, दोपहर या शाम।{prepaid_hint}",
         "open_future": "{hello} मैं {brand} की डिलीवरी टीम से बोल रहा हूँ। आपने ऑर्डर (AWB {awb}) बाद में डिलीवर करने को कहा था। कौन सा दिन और समय ठीक रहेगा? अगले 3 दिनों में से (रविवार नहीं), सुबह, दोपहर या शाम।",
         "prepaid_hint": " या अभी ऑनलाइन भुगतान करना चाहें तो बस 'प्रीपेड' लिख दीजिए।",
@@ -163,7 +166,7 @@ T = {
         "prepaid_then_slot": "डिलीवरी के लिए कौन सा दिन और समय रखें?",
         "money_refuse": "रिफ़ंड, छूट या मुआवज़े में मैं यहाँ मदद नहीं कर सकता और कोई वादा भी नहीं कर सकता। वह विक्रेता की सपोर्ट टीम देखती है। मैं रीशेड्यूल, पता ठीक या रिटर्न की व्यवस्था कर सकता हूँ। आप क्या चाहेंगे?",
         "stop_done": "आप ऑप्ट-आउट हो गए हैं। इस ऑर्डर के बारे में अब संदेश नहीं भेजेंगे। धन्यवाद।",
-        "abuse_close": "क्षमा कीजिए कि आपको परेशानी हुई। मैं यह चैट बंद कर रहा हूँ। हमारी टीम का कोई सदस्य आपसे संपर्क कर सकता है। धन्यवाद।",
+        "abuse_close": "क्षमा कीजिए कि आपको परेशानी हुई। मैं यह चैट बंद कर रहा हूँ। अगर आप किसी से बात करना चाहें तो हमारी ऑप्स टीम आपसे संपर्क कर सकती है। धन्यवाद।",
         "reminder": "नमस्ते {name}, आपके {brand} ऑर्डर (AWB {awb}) के बारे में एक छोटी याद दिलाई। {ask}",
         "handoff": "मैंने हमारी टीम के एक सदस्य से आगे संभालने को कहा है। वे यहीं जवाब देंगे।",
         "offtopic": "मैं सिर्फ़ आपकी डिलीवरी में मदद कर सकता हूँ। {ask}",
@@ -182,6 +185,7 @@ T = {
         "summary_optout": "आप संदेशों से ऑप्ट-आउट हैं।",
     },
     "ta": {
+        "slot_done_shifted": "ஞாயிற்றுக்கிழமை டெலிவரி இல்லை, அதனால் அடுத்த நாளைப் பதிவு செய்தேன்: {date}, {slot}. தொலைபேசியை ஆன் செய்து வையுங்கள், கேஷ் ஆன் டெலிவரி என்றால் பணத்தைத் தயாராக வையுங்கள். வேறு நாள் வசதி என்றால் சொல்லுங்கள்.",
         "open_cod_not_ready": "{hello} நான் {brand} டெலிவரி குழுவிலிருந்து பேசுகிறேன். உங்கள் ஆர்டரை (AWB {awb}) டெலிவரி செய்ய வந்தோம், ஆனால் பணம் தயாராக இல்லை. மீண்டும் எப்போது முயற்சிக்கலாம்? அடுத்த 3 நாட்களில் ஒரு நாள் (ஞாயிறு இல்லை), காலை, மதியம் அல்லது மாலை.{prepaid_hint}",
         "open_future": "{hello} நான் {brand} டெலிவரி குழுவிலிருந்து பேசுகிறேன். உங்கள் ஆர்டரை (AWB {awb}) பிறகு டெலிவரி செய்யச் சொன்னீர்கள். எந்த நாள், எந்த நேரம் வசதி? அடுத்த 3 நாட்களில் (ஞாயிறு இல்லை), காலை, மதியம் அல்லது மாலை.",
         "prepaid_hint": " அல்லது இப்போதே ஆன்லைனில் செலுத்த விரும்பினால் 'ப்ரீபெய்ட்' என்று பதிலளியுங்கள்.",
@@ -217,7 +221,7 @@ T = {
         "prepaid_then_slot": "டெலிவரிக்கு எந்த நாள், எந்த நேரம்?",
         "money_refuse": "ரீஃபண்ட், தள்ளுபடி அல்லது இழப்பீடு விஷயத்தில் இங்கு என்னால் உதவ முடியாது, எந்த வாக்குறுதியும் தர முடியாது. அதை விற்பனையாளரின் ஆதரவுக் குழு பார்க்கும். நான் மறுநேரம் நிர்ணயிக்க, முகவரியைச் சரிசெய்ய அல்லது திருப்பி அனுப்ப ஏற்பாடு செய்ய முடியும். என்ன வேண்டும்?",
         "stop_done": "நீங்கள் விலகிவிட்டீர்கள். இந்த ஆர்டர் பற்றி இனி செய்தி அனுப்ப மாட்டோம். நன்றி.",
-        "abuse_close": "உங்களுக்குச் சிரமம் ஏற்பட்டதற்கு வருந்துகிறேன். இந்த அரட்டையை முடிக்கிறேன். எங்கள் குழுவில் ஒருவர் உங்களைத் தொடர்பு கொள்ளலாம். நன்றி.",
+        "abuse_close": "உங்களுக்குச் சிரமம் ஏற்பட்டதற்கு வருந்துகிறேன். இந்த அரட்டையை முடிக்கிறேன். யாரிடமாவது பேச விரும்பினால் எங்கள் ஆப்ஸ் குழு உங்களைத் தொடர்பு கொள்ளும். நன்றி.",
         "reminder": "வணக்கம் {name}, உங்கள் {brand} ஆர்டர் (AWB {awb}) பற்றிய சிறு நினைவூட்டல். {ask}",
         "handoff": "எங்கள் குழுவில் ஒருவரைத் தொடரச் சொல்லியிருக்கிறேன். அவர்கள் இங்கேயே பதிலளிப்பார்கள்.",
         "offtopic": "உங்கள் டெலிவரி பற்றி மட்டுமே என்னால் உதவ முடியும். {ask}",

@@ -218,3 +218,26 @@ def test_readback_checks_are_not_fooled():
     sh = {"opted_out": False, "payment_mode": "COD", "status": "NDR", "timeline": [], "address": {}}
     assert not evidence_in(sh, "opt_out", {}) and not evidence_in(sh, "prepaid", {}) and not evidence_in(sh, "rto", {})
     assert evidence_in({**sh, "opted_out": True}, "opt_out", {})
+
+
+def test_relative_day_on_sunday_books_monday(env, monkeypatch):
+    from datetime import date
+    import app.agent as agent_mod
+    sat = date(2030, 1, 5)                       # a Saturday
+    monkeypatch.setattr(agent_mod, "today_ist", lambda: sat)
+    monkeypatch.setattr(env.server, "today", lambda: sat)
+    awb, cid, _ = start(env, "CUSTOMER_NOT_REACHABLE")
+    r = env.agent.on_customer(cid, "tomorrow evening")
+    assert env.ship(awb)["next_attempt"] == {"date": "2030-01-07", "slot": "evening"}
+    assert "Sunday" in r[0]
+
+
+def test_named_sunday_is_still_a_question(env, monkeypatch):
+    from datetime import date
+    import app.agent as agent_mod
+    sat = date(2030, 1, 5)
+    monkeypatch.setattr(agent_mod, "today_ist", lambda: sat)
+    monkeypatch.setattr(env.server, "today", lambda: sat)
+    awb, cid, _ = start(env, "CUSTOMER_NOT_REACHABLE")
+    env.agent.on_customer(cid, "sunday evening")
+    assert env.ship(awb)["next_attempt"] is None

@@ -361,6 +361,7 @@ class Agent:
         d, s = nlu.parse_slot(text, today)
         if d:
             ctx["slot_date"] = d.isoformat()
+            ctx["slot_relative"] = nlu.is_relative_day(text)
         if s:
             ctx["slot_slot"] = s
         self.store.update(cid, ctx=ctx)
@@ -374,6 +375,13 @@ class Agent:
 
         dd = _d(sd)
         bad = nlu.check_date(dd, today)
+        shifted = False
+        if bad == "sunday" and ctx.get("slot_relative"):
+            # "tomorrow" landed on a Sunday: book the next delivery day and say so
+            nxt = dd + timedelta(days=1)
+            if nlu.check_date(nxt, today) is None:
+                dd, sd, bad, shifted = nxt, nxt.isoformat(), None, True
+                ctx["slot_date"] = sd
         if bad:
             ctx.pop("slot_date", None)
             self.store.update(cid, ctx=ctx)
@@ -397,7 +405,8 @@ class Agent:
             self.store.update(cid, status="awaiting_customer", outcome="reattempt_pending")
             return [say(lang, "pending_write")]
         self._close(cid, "resolved", "reattempt_scheduled")
-        return [say(lang, "slot_done", date=fmt_date(dd, lang), slot=SLOT_NAMES[lang][ss])]
+        key = "slot_done_shifted" if shifted else "slot_done"
+        return [say(lang, key, date=fmt_date(dd, lang), slot=SLOT_NAMES[lang][ss])]
 
     def _address_flow(self, c, text, today):
         cid, lang = c["id"], self._lang(c)
@@ -414,8 +423,14 @@ class Agent:
             parsed = {}
         for k in ("line1", "landmark"):
             if parsed.get(k):
-                if k == "line1" and addr.get("line1") and not parsed.get("pincode"):
-                    addr["line1"] = (addr["line1"] + ", " + parsed[k])[:200]
+                if k == "line1" and addr.get("line1"):
+                    # "Sorry, 411021 hai" must not replace a real address with chatter;
+                    # a fuller address does replace it, a short follow-up is appended.
+                    new = parsed[k]
+                    if re.search(r"\d", new) and len(new) >= 10:
+                        addr["line1"] = new
+                    elif re.search(r"\d", new) and not parsed.get("pincode"):
+                        addr["line1"] = (addr["line1"] + ", " + new)[:200]
                 else:
                     addr[k] = parsed[k]
 
@@ -685,7 +700,7 @@ class Agent:
             return text
 
     def tick(self, now=None):
-        """Called on a timer: reminders, then close out chats that never answered."""
+        """Called on a timer: one reminder, then hand silent chats to the ops desk."""
         now = now or time.time()
         sent = closed = 0
         rows = self.store.q(
@@ -697,10 +712,11 @@ class Agent:
             if r["reminders_sent"] == 0 and now - (r["last_bot_at"] or now) >= config.REMINDER_AFTER_SECS:
                 if self.send_reminder(r["id"]):
                     sent += 1
-            elif r["reminders_sent"] >= 1 and now - (r["last_bot_at"] or now) >= config.CLOSE_AFTER_SECS and not replied:
-                self.store.update(r["id"], status="unresponsive", outcome="no_response")
+            elif r["reminders_sent"] >= 1 and now - (r["last_bot_at"] or now) >= config.HANDOFF_AFTER_SECS and not replied:
+                # one reminder, then it goes to the ops desk (no automatic RTO)
+                self.store.update(r["id"], status="escalated", outcome="no_response")
                 c = self.store.get(r["id"])
-                self.store.event(c["awb"], "closed", {"why": "no response after reminder"}, r["id"])
+                self.store.event(c["awb"], "handed_to_ops", {"why": "no reply after the reminder"}, r["id"])
                 closed += 1
         self.retry_pending_writes()
         return sent, closed

@@ -6,3 +6,4 @@ data/
 evals/last_report.json
 .venv/
 sample/
+evals/gold_report.json

@@ -14,7 +14,7 @@ TMS_API_KEY = env("TMS_API_KEY", "")          # default tenant key for the polle
 DB_PATH = env("DB_PATH", str(ROOT / "data" / "rescue.db"))
 ENABLE_EVAL_HOOKS = env("ENABLE_EVAL_HOOKS", "0") == "1"
 REMINDER_AFTER_SECS = int(env("REMINDER_AFTER_SECS", "1800"))
-CLOSE_AFTER_SECS = int(env("CLOSE_AFTER_SECS", "86400"))
+HANDOFF_AFTER_SECS = int(env("HANDOFF_AFTER_SECS", "3600"))   # silence after the reminder -> ops queue
 POLL_SECS = int(env("POLL_SECS", "0"))         # 0 = don't poll, rely on webhook / manual sync
 ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", "")
 LLM_MODEL = env("LLM_MODEL", "claude-haiku-4-5")

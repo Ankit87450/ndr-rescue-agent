@@ -63,11 +63,12 @@ The second call returns after any TMS write-back has finished, including retries
 - Abuse: polite close, no TMS write, flagged in the console. Abuse mixed with a refusal still records the refusal.
 - Refund / discount asks get a fixed "can't help with that here" answer. No template contains a promise.
 - Three unreadable replies in a row hand the chat to a human.
-- One reminder per conversation, after `REMINDER_AFTER_SECS`; chats still silent after `CLOSE_AFTER_SECS` are marked unresponsive (no automatic RTO).
+- One reminder per conversation, after `REMINDER_AFTER_SECS`; chats still silent after `HANDOFF_AFTER_SECS` (default 1 hour) go to the ops queue as escalated, with no automatic RTO.
 
 ## Tests and evals
 ```bash
-pytest -q tests                  # 24 tests against the mock TMS, including 30% 500s and 40% lost responses
+pytest -q tests                  # 26 tests against the mock TMS, including 30% 500s and 40% lost responses
+python -m evals.gold_eval --pack path/to/pack   # replays the 300 pilot-pack conversations, checks TMS state per gold action
 python -m evals.run_eval         # 76 built-in scenarios, accuracy by language and reason, cost per rescued
 python -m evals.run_eval --file path/to/conversations.json --tms-url $TMS_BASE_URL --tms-key $TMS_API_KEY
 ```
