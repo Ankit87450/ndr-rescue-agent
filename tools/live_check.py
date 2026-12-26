@@ -22,6 +22,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", required=True, help="where the deployed app lives")
     ap.add_argument("--tms-url", default=TMS_DEFAULT)
+    ap.add_argument("--gap", type=float, default=3.0, help="minimum seconds between TMS calls")
     ap.add_argument("--wait", type=int, default=75, help="seconds to wait for queued write-backs per case")
     a = ap.parse_args()
     key = os.environ.get("LIVE_CHECK_KEY") or getpass.getpass("TMS API key (hidden): ").strip()
@@ -29,13 +30,26 @@ def main():
     hdr = {"Authorization": f"Bearer {key}"}
     http = httpx.Client(timeout=90)
 
+    last_call = [0.0]
+
     def tms(path, **kw):
-        for _ in range(4):
+        """GET from the TMS, slowly: the key's 30 requests a minute are shared with the live app."""
+        for _ in range(8):
+            wait = a.gap - (time.time() - last_call[0])
+            if wait > 0:
+                time.sleep(wait)
+            last_call[0] = time.time()
             r = http.get(tms_url + path, headers=hdr, **kw)
-            if r.status_code < 500:
-                return r.json()
-            time.sleep(2)
-        r.raise_for_status()
+            if r.status_code == 429:
+                time.sleep(float(r.headers.get("Retry-After", "5")) + 1)
+                continue
+            if r.status_code >= 500:
+                time.sleep(2)
+                continue
+            if r.status_code >= 400:
+                sys.exit(f"TMS said {r.status_code} for {path}: {r.text[:200]}")
+            return r.json()
+        sys.exit(f"TMS kept failing for {path} (last status {r.status_code})")
 
     results = []
 
@@ -57,6 +71,7 @@ def main():
         data = tms("/v1/ndr", params={"status": "open", "page": page, "per_page": 100})
         for e in data.get("data", []):
             pool.setdefault(e["reason_code"], []).append(e["awb"])
+    print("  open shipments by reason: " + ", ".join(f"{k} {len(v)}" for k, v in sorted(pool.items())))
     used = set()
 
     def take(reason):
