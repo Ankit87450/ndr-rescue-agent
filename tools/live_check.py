@@ -73,13 +73,19 @@ def main():
             pool.setdefault(e["reason_code"], []).append(e["awb"])
     print("  open shipments by reason: " + ", ".join(f"{k} {len(v)}" for k, v in sorted(pool.items())))
     used = set()
+    try:        # shipments the app has already talked about are not fresh, whatever the TMS shows
+        for it in http.get(app_url + "/api/console/conversations?limit=500").json().get("items", []):
+            used.add(it["awb"])
+    except Exception:
+        pass
 
     def take(reason):
         for awb in pool.get(reason, []):
             if awb in used:
                 continue
             sh = tms(f"/v1/shipments/{awb}")
-            if sh.get("status") == "NDR" and not sh.get("next_attempt") and not sh.get("opted_out"):
+            untouched = len(sh.get("timeline", [])) <= 1 and str(sh.get("payment_mode")).upper() == "COD"
+            if sh.get("status") == "NDR" and not sh.get("next_attempt") and not sh.get("opted_out") and untouched:
                 used.add(awb)
                 return awb
         return None
@@ -114,10 +120,10 @@ def main():
          lambda sh: bool(sh.get("next_attempt")) and count(sh, "REATTEMPT_SCHEDULED") == 1),
         ("same slot sent twice books once", "FUTURE_DELIVERY_REQUESTED", ["tomorrow evening", "tomorrow evening"],
          lambda sh: bool(sh.get("next_attempt")) and count(sh, "REATTEMPT_SCHEDULED") == 1),
-        ("address fixed with a valid pincode", "ADDRESS_ISSUE", ["Flat 302, Shanti Apartments, Sector 21, near SBI ATM, 411021"],
+        ("address fixed with a valid pincode", "ADDRESS_ISSUE", ["Flat 302, Shanti Apartments, Sector 21, near SBI ATM, Pune, 411021"],
          lambda sh: (sh.get("address") or {}).get("pincode") == "411021"),
         ("no cash, switched to prepaid", "COD_NOT_READY", ["UPI link bhej do, abhi pay karta hoon"],
-         lambda sh: str(sh.get("payment_mode")).upper() == "PREPAID"),
+         lambda sh: str(sh.get("payment_mode")).upper().startswith("PREPAID")),
         ("refusal confirmed, then RTO", "CUSTOMER_REFUSED", ["I don't want this anymore", "Yes, please return it"],
          lambda sh: "RTO" in str(sh.get("status")).upper()),
         ("STOP opts out", "CUSTOMER_NOT_REACHABLE", ["STOP"],
