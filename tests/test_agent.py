@@ -304,3 +304,22 @@ def test_abhi_pay_is_not_a_delivery_day(env):
     assert env.ship(awb)["payment_mode"].upper() == "PREPAID"
     assert env.ship(awb)["next_attempt"] is None          # still asking which day
     assert env.store.get(cid)["status"] == "awaiting_customer"
+
+
+def test_triage_puts_valuable_and_older_failures_first():
+    import time
+    from app import triage
+    now = time.time()
+    iso = lambda hours_ago: datetime.fromtimestamp(now - hours_ago * 3600, IST).isoformat()
+    cheap_new = {"awb": "A", "cod_amount": 399, "attempted_at": iso(0.1), "attempt_no": 1, "reason_code": "CUSTOMER_NOT_REACHABLE"}
+    pricey_old = {"awb": "B", "cod_amount": 1299, "attempted_at": iso(6), "attempt_no": 2, "reason_code": "CUSTOMER_NOT_REACHABLE"}
+    refused = {"awb": "C", "cod_amount": 399, "attempted_at": iso(0.1), "attempt_no": 1, "reason_code": "CUSTOMER_REFUSED"}
+    got = [e["awb"] for e in triage.order([cheap_new, refused, pricey_old], now)]
+    assert got == ["B", "A", "C"]
+
+
+def test_first_message_speed_is_measured(env):
+    from app import metrics
+    awb, cid, _ = start(env, "CUSTOMER_NOT_REACHABLE")
+    m = metrics.compute(env.store)
+    assert m["within_30m_pct"] == 100.0 and m["backlog_contacted"] == 0

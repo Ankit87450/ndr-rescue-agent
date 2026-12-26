@@ -121,6 +121,7 @@ class Agent:
             "known_pin": pick(raw, "pincode", "pin", default=None) or addr.get("pincode"),
             "base_addr": {k: addr.get(k) for k in ("line1", "city", "pincode")} if addr else {},
             "issue": str(remark).lower(),
+            "failed_at": pick(raw, "attempted_at", "failed_at", default=None),
             "done": [],
         }
         cust = raw.get("customer") if isinstance(raw.get("customer"), dict) else {}

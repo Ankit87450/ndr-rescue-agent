@@ -1,6 +1,23 @@
 from . import config
 
 
+def _sla(contacted):
+    """Share of fresh failures we messaged within 30 minutes. Backlog older than a day is counted apart."""
+    from .triage import failed_at
+    fresh = old = quick = 0
+    for c in contacted:
+        failed = failed_at(c)
+        if not failed or not c["first_contact_at"]:
+            continue
+        mins = (c["first_contact_at"] - failed) / 60.0
+        if mins > 24 * 60:
+            old += 1
+        else:
+            fresh += 1
+            quick += mins <= 30
+    return {"within_30m_pct": round(100.0 * quick / fresh, 1) if fresh else None, "backlog_contacted": old}
+
+
 def compute(store):
     convs = store.q("select * from conversations")
     contacted = [c for c in convs if c["first_contact_at"]]
@@ -58,6 +75,7 @@ def compute(store):
         "spend_rs": round(spend, 2),
         "cost_per_rescued_rs": round(spend / len(resolved), 2) if resolved else None,
         "rto_cost_avoided_rs": round(len(resolved) * config.RTO_COST_RS, 0),
+        **_sla(contacted),
         "msgs_sent": msgs,
         "llm_calls": llm,
         "wa_spend_rs": round(msgs * config.COST_PER_WA_MSG, 2),

@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 
-from . import config, metrics
+from . import config, metrics, triage
 from .agent import TERMINAL, Agent
 from .pii import install_log_masking, mask_phone
 from .store import Store
@@ -53,7 +53,9 @@ def sync_open_ndrs(key, limit=None):
     """Pull open NDRs from the TMS and start a conversation for any we haven't seen."""
     tms = agent.tms_for(key)
     started = skipped = 0
-    for raw in tms.list_ndr(status="open"):
+    # read the whole backlog first, then contact the most valuable shipments first
+    backlog = triage.order(list(tms.list_ndr(status="open", per_page=100)), time.time())
+    for raw in backlog:
         awb = str(pick(raw, "awb", "awb_number"))
         if store.latest_for_awb(awb):
             skipped += 1
@@ -150,6 +152,15 @@ def chat_send(cid: str, body: dict = Body(...)):
 
 # ---------------------------------------------------------------- ops console API
 
+def _sla(c):
+    """Minutes from the failed delivery to our first message; old backlog is labelled, not scored."""
+    failed = triage.failed_at(c)
+    if not failed or not c["first_contact_at"]:
+        return {"first_contact_min": None, "backlog": False}
+    mins = (c["first_contact_at"] - failed) / 60.0
+    return {"first_contact_min": round(max(mins, 0), 1), "backlog": mins > 24 * 60}
+
+
 def _view(c):
     return {
         "id": c["id"], "awb": c["awb"], "brand": c["brand"], "customer": c["customer_name"],
@@ -157,6 +168,7 @@ def _view(c):
         "outcome": c["outcome"], "takeover": bool(c["takeover"]), "reminders": c["reminders_sent"],
         "cod": c["cod_amount"], "updated_at": c["updated_at"], "created_at": c["created_at"],
         "resolved_at": c["resolved_at"],
+        **_sla(c),
     }
 
 
@@ -174,9 +186,11 @@ def console_list(status: str = None, reason: str = None, lang: str = None, brand
     sql += " order by updated_at desc limit ?"
     args.append(min(limit, 500))
     rows = store.q(sql, tuple(args))
+    items = []
     for r in rows:
-        r["ctx"] = {}
-    return {"items": [_view(r) for r in rows]}
+        v = _view(r)            # reads the failure time from ctx, so build the view before dropping it
+        items.append(v)
+    return {"items": items}
 
 
 @app.get("/api/console/conversations/{cid}", dependencies=[Depends(console_auth)])

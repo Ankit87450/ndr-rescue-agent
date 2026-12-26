@@ -86,6 +86,7 @@ The built-in scenarios were written by hand for this repo, so a high score there
 
 - **Replay a scenario**: plays one of 12 scripted customers (English, Hinglish, Hindi, Tamil, wrong reschedule, bad pincode, refusal, abuse, STOP and so on) against a fresh demo shipment, so a chat can be watched live. Scripts are in `evals/demo_scripts.json`.
 - **Ops digest**: a short plain-text summary of contacted, rescued, cost per rescue, what went to ops, and the weakest reason so far.
+- **Triage and SLA:** pulled NDRs are contacted most valuable first (`app/triage.py`), and the console shows how long after the failed attempt we first messaged each customer. See `docs/capacity.md`.
 - **Why tab** on each conversation: what the customer said was understood as, the step it moved to, and each TMS call with its idempotency key.
 
 ## Known limits

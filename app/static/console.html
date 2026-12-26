@@ -106,6 +106,8 @@ async function loadMetrics() {
     ["Contacted", m.contacted], ["Replied", m.reply_rate_pct + "%"], ["Resolved", m.resolved],
     ["Rescued", m.rescued_pct + "%"], ["RTO confirmed", m.rto_confirmed],
     ["Avg time to resolve", m.avg_time_to_resolve_min == null ? "-" : m.avg_time_to_resolve_min + " min"],
+    ["Messaged within 30 min", m.within_30m_pct == null ? "-" : m.within_30m_pct + "%"],
+    ["Old backlog contacted", m.backlog_contacted],
     ["Open now", m.open], ["With a human", m.escalated],
     ["Cost / rescued", m.cost_per_rescued_rs == null ? "-" : "Rs " + m.cost_per_rescued_rs],
     ["RTO cost avoided", "Rs " + m.rto_cost_avoided_rs],
@@ -131,7 +133,7 @@ async function loadList() {
     <div class="row ${c.id === sel ? "sel" : ""}" data-id="${c.id}">
       <span class="a">${esc(c.awb)} <span style="font-weight:400;color:var(--mute)">${esc(c.customer)}</span></span>
       <span class="tag ${c.status}">${c.takeover ? "human: " : ""}${esc(c.status.replace("_", " "))}</span>
-      <span class="s">${esc(c.brand)} - ${esc(c.reason)} - ${esc(c.lang)} - ${esc(c.outcome || "no outcome yet")} - ${ago(c.updated_at)}</span>
+      <span class="s">${esc(c.brand)} - ${esc(c.reason)} - ${esc(c.lang)} - ${esc(c.outcome || "no outcome yet")} - ${ago(c.updated_at)}${c.backlog ? " - old backlog" : c.first_contact_min != null ? ` - first message ${c.first_contact_min} min after the failed attempt` : ""}</span>
     </div>`).join("") || `<div class="empty">Nothing here yet. Use "Pull open NDRs" or "New demo shipment".</div>`;
   document.querySelectorAll(".row").forEach(r => r.onclick = () => { sel = r.dataset.id; loadList(); loadDetail(); });
 }
