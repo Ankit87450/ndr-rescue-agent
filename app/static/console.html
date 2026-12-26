@@ -106,7 +106,7 @@ async function loadMetrics() {
     ["Contacted", m.contacted], ["Replied", m.reply_rate_pct + "%"], ["Resolved", m.resolved],
     ["Rescued", m.rescued_pct + "%"], ["RTO confirmed", m.rto_confirmed],
     ["Avg time to resolve", m.avg_time_to_resolve_min == null ? "-" : m.avg_time_to_resolve_min + " min"],
-    ["Messaged within 30 min", m.within_30m_pct == null ? "-" : m.within_30m_pct + "%"],
+    ["Messaged within 30 min", m.within_30m_pct == null ? "n/a, all old" : m.within_30m_pct + "%"],
     ["Old backlog contacted", m.backlog_contacted],
     ["Open now", m.open], ["With a human", m.escalated],
     ["Cost / rescued", m.cost_per_rescued_rs == null ? "-" : "Rs " + m.cost_per_rescued_rs],
@@ -115,7 +115,7 @@ async function loadMetrics() {
   ];
   const rs = x => x == null ? "-" : "Rs " + x;
   const rows = Object.entries(m.by_reason).map(([k, v]) =>
-    `<tr><td>${esc(k.replace("_", " "))}</td><td>${v.contacted} contacted</td><td>${v.rescued} rescued</td><td>${rs(v.spend_rs)} spent</td><td>${rs(v.cost_per_rescued_rs)} per rescue</td></tr>`).join("");
+    `<tr><td>${esc(k.replaceAll("_", " "))}</td><td>${v.contacted} contacted</td><td>${v.rescued} rescued</td><td>${rs(v.spend_rs)} spent</td><td>${rs(v.cost_per_rescued_rs)} per rescue</td></tr>`).join("");
   $("#costs").innerHTML = m.contacted ? `<b>Where the money goes.</b> ${m.msgs_sent} WhatsApp messages (${rs(m.wa_spend_rs)}) and ${m.llm_calls} model calls (${rs(m.llm_spend_rs)}).
     About ${m.msgs_per_rescued ?? "-"} messages per rescued shipment. Each rescue avoids an RTO worth about Rs ${m.rto_cost_avoided_rs && m.resolved ? Math.round(m.rto_cost_avoided_rs / m.resolved) : 175},
     so the net saving so far is <b>${rs(m.net_saving_rs)}</b>.<table><tr><th>Reason</th><th></th><th></th><th></th><th></th></tr>${rows}</table>` : "";
@@ -132,7 +132,7 @@ async function loadList() {
   $("#list").innerHTML = d.items.map(c => `
     <div class="row ${c.id === sel ? "sel" : ""}" data-id="${c.id}">
       <span class="a">${esc(c.awb)} <span style="font-weight:400;color:var(--mute)">${esc(c.customer)}</span></span>
-      <span class="tag ${c.status}">${c.takeover ? "human: " : ""}${esc(c.status.replace("_", " "))}</span>
+      <span class="tag ${c.status}">${c.takeover ? "human: " : ""}${esc(c.status.replaceAll("_", " "))}</span>
       <span class="s">${esc(c.brand)} - ${esc(c.reason)} - ${esc(c.lang)} - ${esc(c.outcome || "no outcome yet")} - ${ago(c.updated_at)}${c.backlog ? " - old backlog" : c.first_contact_min != null ? ` - first message ${c.first_contact_min} min after the failed attempt` : ""}</span>
     </div>`).join("") || `<div class="empty">Nothing here yet. Use "Pull open NDRs" or "New demo shipment".</div>`;
   document.querySelectorAll(".row").forEach(r => r.onclick = () => { sel = r.dataset.id; loadList(); loadDetail(); });
