@@ -69,6 +69,7 @@ The second call returns after any TMS write-back has finished, including retries
 ```bash
 pytest -q tests                  # 26 tests against the mock TMS, including 30% 500s and 40% lost responses
 python -m evals.gold_eval --pack path/to/pack   # replays the 300 pilot-pack conversations, checks TMS state per gold action
+python -m tools.failure_demo     # books reschedules while the mock TMS drops 30-60% of writes; compares with a naive retry loop
 python -m evals.run_eval         # 76 built-in scenarios, accuracy by language and reason, cost per rescued
 python -m evals.run_eval --file path/to/conversations.json --tms-url $TMS_BASE_URL --tms-key $TMS_API_KEY
 ```
