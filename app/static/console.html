@@ -22,6 +22,7 @@
   .why small { color: var(--mute); }
   .why .call { margin-top: 4px; }
   .why code { background: #f1f1f4; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  #costs:empty { display: none; }
   #costs { margin: 4px 18px 8px; padding: 10px 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
   #costs table { border-collapse: collapse; margin-top: 6px; }
   #costs td, #costs th { padding: 2px 14px 2px 0; text-align: left; font-weight: 400; }
@@ -106,7 +107,7 @@ async function loadMetrics() {
     ["Contacted", m.contacted], ["Replied", m.reply_rate_pct + "%"], ["Resolved", m.resolved],
     ["Rescued", m.rescued_pct + "%"], ["RTO confirmed", m.rto_confirmed],
     ["Avg time to resolve", m.avg_time_to_resolve_min == null ? "-" : m.avg_time_to_resolve_min + " min"],
-    ["Messaged within 30 min", m.within_30m_pct == null ? "n/a, all old" : m.within_30m_pct + "%"],
+    ["Messaged within 30 min", m.within_30m_pct != null ? m.within_30m_pct + "%" : m.backlog_contacted ? "n/a, all old" : "-"],
     ["Old backlog contacted", m.backlog_contacted],
     ["Open now", m.open], ["With a human", m.escalated],
     ["Cost / rescued", m.cost_per_rescued_rs == null ? "-" : "Rs " + m.cost_per_rescued_rs],
