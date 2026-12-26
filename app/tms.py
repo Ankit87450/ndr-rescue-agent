@@ -227,7 +227,8 @@ def evidence_in(sh, action, p):
         a = json.dumps(sh.get("address"), default=str).lower()
         return str(p.get("pincode", "")) in a and str(p.get("line1", "")).lower()[:20] in a
     if action == "prepaid":
-        return str(sh.get("payment_mode", "")).lower() == "prepaid"
+        # the real TMS answers PREPAID_PENDING and sends a payment link; PREPAID comes once it is paid
+        return str(sh.get("payment_mode", "")).lower().startswith("prepaid") or "payment_link_sent" in events
     if action == "rto":
         return "rto" in str(sh.get("status", "")).lower() or "rto" in events
     if action == "opt_out":

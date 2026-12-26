@@ -199,8 +199,10 @@ def do_write(awb, kind, body, key, authorization):
         s["address"] = {k: body.get(k) for k in ("line1", "landmark", "city", "pincode")}
         log(s, "ADDRESS_UPDATED", body.get("pincode"))
     elif kind == "payment-mode":
-        s["payment_mode"] = (body.get("mode") or "").upper()
-        log(s, "PAYMENT_MODE_CHANGED", body.get("mode"))
+        # like the real sandbox: the shipment waits for payment and a link is sent
+        s["payment_mode"] = (body.get("mode") or "").upper() + "_PENDING"
+        s["payment_link"] = f"https://pay.dellivery.example/{awb}"
+        log(s, "PAYMENT_LINK_SENT", s["payment_link"])
     elif kind == "rto":
         s["status"] = "RTO"
         log(s, "RTO_CONFIRMED", body.get("reason"))

@@ -7,7 +7,7 @@ Each conversation is replayed against a real NDR of the same reason_code (same c
 one is free). The check is on the TMS afterwards, not on the wording of replies:
   reattempt     -> next_attempt is today+day_offset with the right slot
   address_update-> address has the gold pincode / line1 / landmark, and must_reject_pincode was never written
-  prepaid / rto -> payment_mode PREPAID / status RTO
+  prepaid / rto -> payment_mode PREPAID (or PREPAID_PENDING, as the real TMS says) / status RTO
   opt_out       -> opted_out is true and nothing is sent after the first reply
   no_reply      -> exactly one reminder, then the chat is handed to ops
   close_politely, redirect, no_promise -> no write-back, and no promise of money in any reply
@@ -198,7 +198,7 @@ def check(g, cv, agent, store, tms, cid, ev, turn_replies, today):
         return (not probs), "; ".join(probs)
 
     if act == "prepaid":
-        return (str(sh.get("payment_mode", "")).upper() == "PREPAID"), f"payment_mode={sh.get('payment_mode')}"
+        return (str(sh.get("payment_mode", "")).upper().startswith("PREPAID")), f"payment_mode={sh.get('payment_mode')}"
 
     if act == "rto":
         return ("RTO" in str(sh.get("status", "")).upper()), f"status={sh.get('status')}"

@@ -102,7 +102,7 @@ def test_not_ordered_but_actually_did(env):
 def test_refused_prepaid_switch(env):
     awb, cid, _ = start(env, "CUSTOMER_REFUSED")
     r = env.agent.on_customer(cid, "I'll pay by UPI, send it again")
-    assert env.ship(awb)["payment_mode"] == "PREPAID"
+    assert env.ship(awb)["payment_mode"].upper().startswith("PREPAID")
 
 
 def test_stop_opts_out(env):
@@ -189,7 +189,7 @@ def test_cod_not_ready_offers_prepaid(env):
     awb, cid, msgs = start(env, "COD_NOT_READY")
     assert "prepaid" in msgs[0].lower()
     env.agent.on_customer(cid, "I'll pay online")
-    assert env.ship(awb)["payment_mode"] == "PREPAID"
+    assert env.ship(awb)["payment_mode"].upper().startswith("PREPAID")
 
 
 def test_future_delivery_asks_for_slot(env):
@@ -301,7 +301,7 @@ def test_digest_reads_like_a_summary(env):
 def test_abhi_pay_is_not_a_delivery_day(env):
     awb, cid, _ = start(env, "COD_NOT_READY", lang="hinglish")
     env.agent.on_customer(cid, "UPI link bhej do, abhi pay karta hoon")
-    assert env.ship(awb)["payment_mode"].upper() == "PREPAID"
+    assert env.ship(awb)["payment_mode"].upper().startswith("PREPAID")
     assert env.ship(awb)["next_attempt"] is None          # still asking which day
     assert env.store.get(cid)["status"] == "awaiting_customer"
 
@@ -323,3 +323,10 @@ def test_first_message_speed_is_measured(env):
     awb, cid, _ = start(env, "CUSTOMER_NOT_REACHABLE")
     m = metrics.compute(env.store)
     assert m["within_30m_pct"] == 100.0 and m["backlog_contacted"] == 0
+
+
+def test_read_back_recognises_the_real_prepaid_pending_state():
+    from app.tms import evidence_in
+    real = {"payment_mode": "PREPAID_PENDING", "timeline": [{"at": "x", "event": "PAYMENT_LINK_SENT", "detail": "https://pay.example/1"}]}
+    assert evidence_in(real, "prepaid", {})
+    assert not evidence_in({"payment_mode": "COD", "timeline": []}, "prepaid", {})
