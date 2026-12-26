@@ -15,6 +15,7 @@ from .llm import LLM
 from .store import Store
 from .templates import SLOT_NAMES, fmt_date, say
 from .tms import TMS, TMSError, WriteUnconfirmed, pick
+from .tms import _route as _route_for
 
 log = logging.getLogger("app.agent")
 
@@ -247,10 +248,57 @@ class Agent:
         if c["status"] in ("opted_out", "closed_abuse"):
             return []
 
+        step_before = (c["ctx"] or {}).get("step")
+        last_write = (self.store.q("select max(id) m from writes where conv_id=?", (cid,))[0]["m"]) or 0
         replies = self._decide(c, text)
         if replies:
             self._say(cid, replies)
+        self._record_decision(cid, text, step_before, last_write)
         return replies
+
+    def _what_they_said(self, text):
+        """Plain label for what the customer's message was understood as, for the console."""
+        checks = (
+            ("stop / opt out", nlu.is_stop), ("human wanted", nlu.wants_human), ("never ordered", nlu.says_not_ordered),
+            ("refused the delivery", nlu.says_refuse), ("asked for money back or a discount", nlu.asks_money),
+            ("wants to pay online", nlu.says_prepaid), ("hostile", nlu.is_abusive),
+        )
+        for label, fn in checks:
+            if fn(text):
+                return label
+        d, sl = nlu.parse_slot(text, today_ist())
+        found = []
+        if d or sl:
+            found.append("a day and slot" if d and sl else "a day" if d else "a slot")
+        if nlu.find_pincode(text):
+            found.append("a pincode")
+        if nlu.looks_like_address(text):
+            found.append("address details")
+        if found:
+            return "gave " + " and ".join(found)
+        yn = nlu.yes_no(text)
+        if yn:
+            return "said " + str(yn).lower()
+        if nlu.is_offtopic(text):
+            return "off topic"
+        return "not understood"
+
+    def _record_decision(self, cid, text, step_before, last_write):
+        """One line per customer turn: what we understood, what we did, what we sent the TMS."""
+        c = self.store.get(cid)
+        wrote = []
+        for w in self.store.q("select * from writes where conv_id=? and id>? order by id", (cid, last_write)):
+            try:
+                path, _ = _route_for(w["awb"], w["action"], json.loads(w["payload"] or "{}"))
+            except Exception:
+                path = w["action"]
+            wrote.append({"action": w["action"], "call": "POST " + path, "idempotency_key": w["idem"][:12] + "...", "status": w["status"]})
+        self.store.event(c["awb"], "decision", {
+            "understood": self._what_they_said(text),
+            "step": f"{step_before} -> {(c['ctx'] or {}).get('step')}",
+            "chat_status": c["status"],
+            "wrote": wrote,
+        }, cid)
 
     def _decide(self, c, text):
         cid, lang, awb = c["id"], self._lang(c), c["awb"]

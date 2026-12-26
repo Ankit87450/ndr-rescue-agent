@@ -18,6 +18,10 @@
   #metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; padding: 14px 18px 4px; }
   .card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
   .card .n { font-size: 22px; font-weight: 600; }
+  .why { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; background: #fff; font-size: 13px; line-height: 1.5; }
+  .why small { color: var(--mute); }
+  .why .call { margin-top: 4px; }
+  .why code { background: #f1f1f4; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
   #costs { margin: 4px 18px 8px; padding: 10px 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
   #costs table { border-collapse: collapse; margin-top: 6px; }
   #costs td, #costs th { padding: 2px 14px 2px 0; text-align: left; font-weight: 400; }
@@ -136,6 +140,14 @@ async function loadDetail() {
   const d = await api("/api/console/conversations/" + sel);
   const chat = d.messages.map(m => `<div class="msg ${m.role}"><small>${m.role === "bot" ? "agent" : m.role} - ${new Date(m.ts*1000).toLocaleTimeString()}</small>${esc(m.text)}</div>`).join("");
   const tl = d.timeline.map(e => `<div class="ev"><span>${new Date(e.ts*1000).toLocaleTimeString()}</span><span class="k">${esc(e.kind)}</span><span class="d">${esc(Object.entries(e.detail||{}).map(([k,v]) => k + "=" + (typeof v === "object" ? JSON.stringify(v) : v)).join("  "))}</span></div>`).join("");
+  const turns = d.messages.filter(m => m.role === "customer");
+  const decisions = d.timeline.filter(e => e.kind === "decision");
+  const why = decisions.length ? decisions.map((e, i) => {
+    const x = e.detail, said = turns[i] ? esc(turns[i].text) : "";
+    const calls = (x.wrote || []).map(w => `<div class="call"><code>${esc(w.call)}</code> &nbsp;key <code>${esc(w.idempotency_key)}</code> &nbsp;<b>${esc(w.status)}</b></div>`).join("")
+      || `<div class="call" style="color:var(--mute)">nothing sent to the TMS on this turn</div>`;
+    return `<div class="why"><small>turn ${i + 1}</small><div>Customer: <i>${said}</i></div><div>Understood as: <b>${esc(x.understood)}</b></div><div>Conversation step: ${esc(x.step)} (status ${esc(x.chat_status)})</div>${calls}</div>`;
+  }).join("") : `<div class="empty">No customer turns yet.</div>`;
   const wr = `<table><tr><th>Action</th><th>Status</th><th>Tries</th><th>Last error</th></tr>${d.writes.map(w => `<tr><td>${esc(w.action)}</td><td>${esc(w.status)}</td><td>${w.attempts}</td><td>${esc(w.last_error || "")}</td></tr>`).join("")}</table>`;
   $("#detail").innerHTML = `
     <div class="dhead">
@@ -144,8 +156,8 @@ async function loadDetail() {
       <button id="remind">Send reminder</button>
       <button id="take" class="${d.takeover ? "" : "pri"}">${d.takeover ? "Hand back to agent" : "Take over"}</button>
     </div>
-    <div class="tabs"><button data-t="chat" class="${tab === "chat" ? "on" : ""}">Conversation</button><button data-t="tl" class="${tab === "tl" ? "on" : ""}">Timeline (${d.timeline.length})</button><button data-t="wr" class="${tab === "wr" ? "on" : ""}">TMS write-backs (${d.writes.length})</button></div>
-    <div class="body" id="bodyc">${tab === "chat" ? chat : tab === "tl" ? tl : wr}</div>
+    <div class="tabs"><button data-t="chat" class="${tab === "chat" ? "on" : ""}">Conversation</button><button data-t="tl" class="${tab === "tl" ? "on" : ""}">Timeline (${d.timeline.length})</button><button data-t="why" class="${tab === "why" ? "on" : ""}">Why</button><button data-t="wr" class="${tab === "wr" ? "on" : ""}">TMS write-backs (${d.writes.length})</button></div>
+    <div class="body" id="bodyc">${tab === "chat" ? chat : tab === "tl" ? tl : tab === "why" ? why : wr}</div>
     ${d.takeover ? `<div class="compose"><input id="reply" placeholder="Message the customer as ops"><button class="pri" id="send">Send</button></div>` : ""}`;
   const b = $("#bodyc"); if (tab === "chat") b.scrollTop = b.scrollHeight;
   document.querySelectorAll(".tabs button").forEach(x => x.onclick = () => { tab = x.dataset.t; loadDetail(); });

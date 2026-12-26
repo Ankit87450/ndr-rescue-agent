@@ -260,3 +260,14 @@ def test_metrics_split_costs(env):
     assert m["msgs_sent"] >= 2
     assert abs(m["wa_spend_rs"] + m["llm_spend_rs"] - m["spend_rs"]) < 0.02
     assert "unreachable" in m["by_reason"] and "spend_rs" in m["by_reason"]["unreachable"]
+
+
+def test_each_customer_turn_leaves_a_decision_record(env):
+    awb, cid, _ = start(env, "CUSTOMER_NOT_REACHABLE")
+    env.agent.on_customer(cid, "monday morning")
+    ev = [e for e in env.store.timeline(awb) if e["kind"] == "decision"]
+    assert len(ev) == 1
+    d = ev[0]["detail"]
+    assert "day" in d["understood"]
+    assert d["wrote"] and d["wrote"][0]["call"].endswith("/reattempt")
+    assert "monday" not in str(d).lower()      # the customer's words are not copied into the record
