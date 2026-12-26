@@ -67,6 +67,8 @@
   <span class="sp"></span>
   <button id="sync">Pull open NDRs</button>
   <button id="sim">New demo shipment</button>
+  <button id="replay">Replay a scenario</button>
+  <button id="digest">Ops digest</button>
   <button id="retry">Retry pending write-backs</button>
 </header>
 <section id="metrics"></section>
@@ -184,6 +186,14 @@ $("#sim").onclick = async () => {
   try { const r = await api("/api/console/simulate", {method: "POST", body: JSON.stringify({reason_code: reason, language})}); sel = r.conversation_id; window.open(r.chat_url, "_blank"); } catch (e) { alert("Failed: " + e.message); }
   refresh();
 };
+$("#replay").onclick = async () => {
+  const list = await api("/api/console/replay/scripts");
+  const pick = prompt("Which scenario?\n\n" + list.map((x, i) => `${i + 1}. ${x.title} [${x.language}]`).join("\n") + "\n\nType a number:", "1");
+  const item = list[parseInt(pick, 10) - 1]; if (!item) return;
+  try { const r = await api("/api/console/replay", {method: "POST", body: JSON.stringify({script_id: item.id})}); sel = r.conversation_id; tab = "chat"; } catch (e) { alert("Failed: " + e.message); }
+  refresh();
+};
+$("#digest").onclick = async () => { const d = await api("/api/console/digest"); alert(d.text); };
 $("#retry").onclick = async () => { const r = await api("/api/console/retry-writes", {method: "POST"}); alert(r.completed + " write-backs completed"); refresh(); };
 refresh();
 setInterval(() => { if ($("#auto").checked && document.activeElement?.id !== "reply") refresh(); }, 3000);

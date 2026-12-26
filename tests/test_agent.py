@@ -171,6 +171,10 @@ def test_survives_flaky_tms_and_lost_responses(env):
     for _ in range(8):
         awb, cid, _ = start(env, "CUSTOMER_NOT_REACHABLE")
         env.agent.on_customer(cid, msg)
+        for _ in range(40):                 # what the background loop does when a write is left queued
+            if not env.store.pending_writes():
+                break
+            env.agent.retry_pending_writes()
         assert types(env, awb).count("reattempt_scheduled") == 1, awb
         assert env.ship(awb).get("dup_reschedules", 0) == 0
 
@@ -271,3 +275,32 @@ def test_each_customer_turn_leaves_a_decision_record(env):
     assert "day" in d["understood"]
     assert d["wrote"] and d["wrote"][0]["call"].endswith("/reattempt")
     assert "monday" not in str(d).lower()      # the customer's words are not copied into the record
+
+
+def test_every_demo_script_ends_where_it_says(env):
+    import json
+    from pathlib import Path
+    scripts = json.loads((Path(__file__).parent.parent / "evals" / "demo_scripts.json").read_text(encoding="utf-8"))
+    for sc in scripts:
+        awb, cid, _ = start(env, sc["reason_code"])
+        for t in sc["turns"]:
+            env.agent.on_customer(cid, t)
+        got = env.store.get(cid)["status"]
+        assert got == sc["expect"], f"{sc['id']}: {got}"
+
+
+def test_digest_reads_like_a_summary(env):
+    from app import metrics
+    assert "No shipments" in metrics.digest(env.store)
+    awb, cid, _ = start(env, "CUSTOMER_NOT_REACHABLE")
+    env.agent.on_customer(cid, "monday morning")
+    text = metrics.digest(env.store)
+    assert "Rescued 1" in text and "per rescued" in text
+
+
+def test_abhi_pay_is_not_a_delivery_day(env):
+    awb, cid, _ = start(env, "COD_NOT_READY", lang="hinglish")
+    env.agent.on_customer(cid, "UPI link bhej do, abhi pay karta hoon")
+    assert env.ship(awb)["payment_mode"].upper() == "PREPAID"
+    assert env.ship(awb)["next_attempt"] is None          # still asking which day
+    assert env.store.get(cid)["status"] == "awaiting_customer"

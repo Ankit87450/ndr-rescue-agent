@@ -106,8 +106,8 @@ MONEY_ASK_RE = re.compile(
 NOT_ORDERED_RE = re.compile(
     r"(did\s*n'?o?t|never|not|haven'?t|have\s*not)\s+(ever\s+)?(placed|order|ordered|buy|bought)|"
     r"no\s+order|not\s+my\s+order|not\s+ordered|ordered\s+nahi|wrong\s+person|"
-    r"order\s+nahi|nahi\s+(kiya|mangaya|manga)\s*(order)?|maine\s+(koi\s+)?order\s+nahi|mangaya\s+nahi|"
-    r"ऑर्डर\s*(ही\s*)?नहीं|आर्डर\s*(ही\s*)?नहीं|ऑर्डर\s*ही\s*नहीं\s*किया|मैंने\s*नहीं\s*(मंगाया|किया)|"
+    r"order\s+(kiya\s+|kiye\s+|kia\s+|diya\s+)?(hi\s+)?nahi|nahi\s+(kiya|mangaya|manga)\s*(order)?|kabhi\s+order|maine\s+(koi\s+)?order\s+nahi|mangaya\s+nahi|"
+    r"ऑर्डर\s*(किया\s*)?(ही\s*)?नहीं|ऑर्डर\s*नहीं\s*किया|आर्डर\s*(ही\s*)?नहीं|ऑर्डर\s*ही\s*नहीं\s*किया|मैंने\s*नहीं\s*(मंगाया|किया)|"
     r"ஆர்டர்\s*(பண்ணல|செய்யவில்லை|பண்ணவில்லை|செய்யல)|நான்\s*ஆர்டர்\s*(செய்ய|பண்ண)",
     re.I,
 )

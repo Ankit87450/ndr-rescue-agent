@@ -227,18 +227,9 @@ def console_metrics():
     return metrics.compute(store)
 
 
-@app.post("/api/console/simulate", dependencies=[Depends(console_auth)])
-def console_simulate(body: dict = Body(default={})):
-    """Handy for demos: spin up a fresh sandbox NDR and start its conversation."""
-    key = body.get("tms_api_key") or config.TMS_API_KEY
-    if not key:
-        raise HTTPException(400, "no TMS key configured")
+def _start_demo(key, reason_code, language, name="Demo Customer"):
     tms = agent.tms_for(key)
-    payload = {
-        "reason_code": body.get("reason_code", "CUSTOMER_NOT_REACHABLE"),
-        "language": body.get("language", "en"),
-        "customer_name": body.get("customer_name", "Demo Customer"),
-    }
+    payload = {"reason_code": reason_code, "language": language, "customer_name": name}
     try:
         raw = tms.request("POST", "/v1/sandbox/ndr", body=payload)
     except TMSError as e:
@@ -250,6 +241,56 @@ def console_simulate(body: dict = Body(default={})):
         raise HTTPException(502, f"couldn't find an awb in the sandbox reply: {str(raw)[:200]}")
     cid, _ = agent.start(str(awb), key, ndr=node if pick(node, "reason_code") else None)
     return {"conversation_id": cid, "chat_url": f"/chat/{cid}", "awb": str(awb)}
+
+
+@app.post("/api/console/simulate", dependencies=[Depends(console_auth)])
+def console_simulate(body: dict = Body(default={})):
+    """Handy for demos: spin up a fresh sandbox NDR and start its conversation."""
+    key = body.get("tms_api_key") or config.TMS_API_KEY
+    if not key:
+        raise HTTPException(400, "no TMS key configured")
+    return _start_demo(key, body.get("reason_code", "CUSTOMER_NOT_REACHABLE"),
+                       body.get("language", "en"), body.get("customer_name", "Demo Customer"))
+
+
+def _scripts():
+    import json
+    return json.loads((Path(__file__).parent.parent / "evals" / "demo_scripts.json").read_text(encoding="utf-8"))
+
+
+@app.get("/api/console/replay/scripts", dependencies=[Depends(console_auth)])
+def replay_scripts():
+    return [{k: s[k] for k in ("id", "title", "language", "reason_code")} for s in _scripts()]
+
+
+@app.post("/api/console/replay", dependencies=[Depends(console_auth)])
+def replay(body: dict = Body(...)):
+    """Play a scripted customer against a fresh demo shipment so the chat can be watched live."""
+    key = body.get("tms_api_key") or config.TMS_API_KEY
+    if not key:
+        raise HTTPException(400, "no TMS key configured")
+    script = next((s for s in _scripts() if s["id"] == body.get("script_id")), None)
+    if not script:
+        raise HTTPException(404, "no such script")
+    started = _start_demo(key, script["reason_code"], script["language"], "Replay Customer")
+    cid = started["conversation_id"]
+
+    def play():
+        for turn in script["turns"]:
+            time.sleep(2.5)
+            try:
+                agent.on_customer(cid, turn)
+            except Exception as e:
+                log.warning("replay turn failed: %s", type(e).__name__)
+                return
+
+    threading.Thread(target=play, daemon=True).start()
+    return {**started, "title": script["title"], "turns": len(script["turns"])}
+
+
+@app.get("/api/console/digest", dependencies=[Depends(console_auth)])
+def console_digest():
+    return {"text": metrics.digest(store)}
 
 
 @app.get("/api/health")

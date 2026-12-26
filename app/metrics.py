@@ -67,3 +67,29 @@ def compute(store):
         "by_reason": by_reason,
         "by_lang": by_lang,
     }
+
+
+def digest(store):
+    """A short plain-text summary an ops head can read in a minute."""
+    m = compute(store)
+    if not m["contacted"]:
+        return "No shipments contacted yet."
+    why = {r["kind"]: r["n"] for r in store.q(
+        "select kind, count(*) n from events where kind in ('handed_to_ops','auto_escalated','human_requested','takeover_started') group by kind")}
+    worst = None
+    for name, r in m["by_reason"].items():
+        if r["contacted"] >= 3 and (worst is None or r["rescued_pct"] < worst[1]):
+            worst = (name, r["rescued_pct"])
+    lines = [
+        f"Contacted {m['contacted']} shipments; {m['replied']} replied ({m['reply_rate_pct']}%).",
+        f"Rescued {m['resolved']} ({m['rescued_pct']}%), sent {m['rto_confirmed']} back as RTO on the customer's word, {m['opted_out']} opted out.",
+        f"Average time to resolve: {m['avg_time_to_resolve_min']} minutes." if m["avg_time_to_resolve_min"] is not None else "No resolved shipments yet, so no time to resolve.",
+        f"Spend Rs {m['spend_rs']} ({m['msgs_sent']} messages, {m['llm_calls']} model calls); "
+        + (f"Rs {m['cost_per_rescued_rs']} per rescued shipment, about Rs {m['net_saving_rs']:.0f} saved against RTO costs." if m["cost_per_rescued_rs"] is not None else "nothing rescued yet."),
+        f"With ops: {m['escalated']} chats ("
+        + ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in why.items()) + ")." if why else f"With ops: {m['escalated']} chats.",
+        f"Write-backs waiting on the TMS: {m['pending_writes']}.",
+    ]
+    if worst:
+        lines.append(f"Weakest reason so far: {worst[0].replace('_', ' ')} at {worst[1]}% rescued; read those chats first.")
+    return "\n".join(lines)

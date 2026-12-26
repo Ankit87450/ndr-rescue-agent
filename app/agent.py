@@ -600,6 +600,8 @@ class Agent:
     def _do_prepaid(self, c, text, today):
         cid, lang = c["id"], self._lang(c)
         ctx = c["ctx"]
+        # "abhi pay karta hoon" / "pay now" is about paying, not about a delivery day
+        text = re.sub(r"(?i)\b(abhi|now|aaj)\s+(pay\w*|kar\w*|de\b)|\bpay\w*\s+now\b", " ", text)
         if "prepaid" not in ctx.get("done", []):
             res = self._write(cid, "prepaid", {})
             if res in ("blocked", "rejected"):

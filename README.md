@@ -80,3 +80,18 @@ The built-in scenarios were written by hand for this repo, so a high score there
 - The read-back check scans the shipment JSON for the values we wrote; it doesn't know the timeline schema.
 - No voice call and no real WhatsApp channel; `app/main.py` chat endpoints are the channel adapter to replace.
 - Webhook registration (`POST /v1/webhooks`) is not called automatically; point it at `/webhooks/tms` yourself, or set `POLL_SECS`.
+
+
+## Console extras
+
+- **Replay a scenario**: plays one of 12 scripted customers (English, Hinglish, Hindi, Tamil, wrong reschedule, bad pincode, refusal, abuse, STOP and so on) against a fresh demo shipment, so a chat can be watched live. Scripts are in `evals/demo_scripts.json`.
+- **Ops digest**: a short plain-text summary of contacted, rescued, cost per rescue, what went to ops, and the weakest reason so far.
+- **Why tab** on each conversation: what the customer said was understood as, the step it moved to, and each TMS call with its idempotency key.
+
+## Known limits
+
+- Language understanding is rules first. Unusual phrasings fall back to one clarifying question, then to ops after three unclear replies. The optional model fallback only classifies and never triggers actions.
+- If a customer asks for a Sunday by name, the agent offers other days. "Tomorrow" landing on a Sunday is booked for Monday and the customer is told.
+- Silent customers get one reminder, then go to the ops queue. They are never sent back as RTO automatically.
+- Free hosting sleeps when idle and clears its database on restart. Use a persistent disk for real use.
+- Costs per message and per model call are estimates set in the config, not billed figures.
