@@ -24,6 +24,14 @@ def compute(store):
     for r in by_reason.values():
         r["rescued_pct"] = pct(r["rescued"], r["contacted"])
 
+    # what each reason cost us, so the ops head can see where the money goes
+    for c in contacted:
+        r = by_reason[c["reason"] or "other"]
+        r["spend_rs"] = r.get("spend_rs", 0) + (c["msgs_out"] or 0) * config.COST_PER_WA_MSG + (c["llm_calls"] or 0) * config.COST_PER_LLM_CALL
+    for r in by_reason.values():
+        r["cost_per_rescued_rs"] = round(r["spend_rs"] / r["rescued"], 2) if r["rescued"] else None
+        r["spend_rs"] = round(r["spend_rs"], 2)
+
     by_lang = {}
     for c in contacted:
         r = by_lang.setdefault(c["lang"] or "en", {"contacted": 0, "rescued": 0})
@@ -50,6 +58,12 @@ def compute(store):
         "spend_rs": round(spend, 2),
         "cost_per_rescued_rs": round(spend / len(resolved), 2) if resolved else None,
         "rto_cost_avoided_rs": round(len(resolved) * config.RTO_COST_RS, 0),
+        "msgs_sent": msgs,
+        "llm_calls": llm,
+        "wa_spend_rs": round(msgs * config.COST_PER_WA_MSG, 2),
+        "llm_spend_rs": round(llm * config.COST_PER_LLM_CALL, 2),
+        "net_saving_rs": round(len(resolved) * config.RTO_COST_RS - spend, 0),
+        "msgs_per_rescued": round(msgs / len(resolved), 1) if resolved else None,
         "by_reason": by_reason,
         "by_lang": by_lang,
     }

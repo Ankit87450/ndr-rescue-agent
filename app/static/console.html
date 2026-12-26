@@ -18,6 +18,10 @@
   #metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; padding: 14px 18px 4px; }
   .card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
   .card .n { font-size: 22px; font-weight: 600; }
+  #costs { margin: 4px 18px 8px; padding: 10px 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
+  #costs table { border-collapse: collapse; margin-top: 6px; }
+  #costs td, #costs th { padding: 2px 14px 2px 0; text-align: left; font-weight: 400; }
+  #costs th { color: var(--mute); font-size: 12px; }
   .card .l { color: var(--mute); font-size: 12px; }
   main { display: grid; grid-template-columns: minmax(380px, 46%) 1fr; gap: 12px; padding: 12px 18px 18px; height: calc(100vh - 190px); min-height: 420px; }
   .pane { background: #fff; border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; min-height: 0; }
@@ -62,6 +66,7 @@
   <button id="retry">Retry pending write-backs</button>
 </header>
 <section id="metrics"></section>
+<section id="costs"></section>
 <main>
   <div class="pane">
     <div class="filters">
@@ -100,6 +105,12 @@ async function loadMetrics() {
     ["RTO cost avoided", "Rs " + m.rto_cost_avoided_rs],
     ["Write-backs waiting", m.pending_writes],
   ];
+  const rs = x => x == null ? "-" : "Rs " + x;
+  const rows = Object.entries(m.by_reason).map(([k, v]) =>
+    `<tr><td>${esc(k.replace("_", " "))}</td><td>${v.contacted} contacted</td><td>${v.rescued} rescued</td><td>${rs(v.spend_rs)} spent</td><td>${rs(v.cost_per_rescued_rs)} per rescue</td></tr>`).join("");
+  $("#costs").innerHTML = m.contacted ? `<b>Where the money goes.</b> ${m.msgs_sent} WhatsApp messages (${rs(m.wa_spend_rs)}) and ${m.llm_calls} model calls (${rs(m.llm_spend_rs)}).
+    About ${m.msgs_per_rescued ?? "-"} messages per rescued shipment. Each rescue avoids an RTO worth about Rs ${m.rto_cost_avoided_rs && m.resolved ? Math.round(m.rto_cost_avoided_rs / m.resolved) : 175},
+    so the net saving so far is <b>${rs(m.net_saving_rs)}</b>.<table><tr><th>Reason</th><th></th><th></th><th></th><th></th></tr>${rows}</table>` : "";
   $("#metrics").innerHTML = c.map(([l, n]) => `<div class="card"><div class="n">${esc(n)}</div><div class="l">${l}</div></div>`).join("");
 }
 

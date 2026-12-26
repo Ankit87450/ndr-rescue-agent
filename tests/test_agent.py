@@ -250,3 +250,13 @@ def test_dates_use_local_month_names():
     assert "दिसंबर" in fmt_date(d, "hi")
     assert "டிசம்பர்" in fmt_date(d, "ta")
     assert "Dec" in fmt_date(d, "en") and "Dec" in fmt_date(d, "hinglish")
+
+
+def test_metrics_split_costs(env):
+    from app import metrics
+    awb, cid, _ = start(env, "CUSTOMER_NOT_REACHABLE")
+    env.agent.on_customer(cid, "kal shaam ko aa jana")
+    m = metrics.compute(env.store)
+    assert m["msgs_sent"] >= 2
+    assert abs(m["wa_spend_rs"] + m["llm_spend_rs"] - m["spend_rs"]) < 0.02
+    assert "unreachable" in m["by_reason"] and "spend_rs" in m["by_reason"]["unreachable"]
