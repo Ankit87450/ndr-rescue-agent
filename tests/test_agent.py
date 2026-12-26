@@ -241,3 +241,12 @@ def test_named_sunday_is_still_a_question(env, monkeypatch):
     awb, cid, _ = start(env, "CUSTOMER_NOT_REACHABLE")
     env.agent.on_customer(cid, "sunday evening")
     assert env.ship(awb)["next_attempt"] is None
+
+
+def test_dates_use_local_month_names():
+    from datetime import date
+    from app.templates import fmt_date
+    d = date(2026, 12, 28)
+    assert "दिसंबर" in fmt_date(d, "hi")
+    assert "டிசம்பர்" in fmt_date(d, "ta")
+    assert "Dec" in fmt_date(d, "en") and "Dec" in fmt_date(d, "hinglish")

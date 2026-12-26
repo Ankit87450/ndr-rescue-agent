@@ -242,9 +242,17 @@ T = {
 }
 
 
+MONTH_NAMES = {
+    "hi": ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"],
+    "ta": ["ஜனவரி", "பிப்ரவரி", "மார்ச்", "ஏப்ரல்", "மே", "ஜூன்", "ஜூலை", "ஆகஸ்ட்", "செப்டம்பர்", "அக்டோபர்", "நவம்பர்", "டிசம்பர்"],
+}
+
+
 def fmt_date(d, lang):
     days = DAY_NAMES.get(lang, DAY_NAMES["en"])
-    return f"{days[d.weekday()]}, {d.day} {d.strftime('%b')}"
+    months = MONTH_NAMES.get(lang)
+    month = months[d.month - 1] if months else d.strftime("%b")
+    return f"{days[d.weekday()]}, {d.day} {month}"
 
 
 def say(lang, key, **kw):
