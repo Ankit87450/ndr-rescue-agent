@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NDR rescue - proof</title>
+<style>
+  :root { --ink: #1d2428; --mute: #6b767c; --line: #dfe3e5; --bg: #f5f6f4; --accent: #1f4d45; --bad: #b4571b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 24px 18px 40px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.sub { color: var(--mute); margin: 0 0 18px; }
+  .box { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin-bottom: 14px; }
+  .controls { display: flex; gap: 14px; flex-wrap: wrap; align-items: end; }
+  label { display: flex; flex-direction: column; font-size: 12px; color: var(--mute); gap: 3px; }
+  input[type=number] { width: 90px; padding: 5px 7px; border: 1px solid #c4cbcf; border-radius: 6px; font: inherit; }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 8px 16px; font: inherit; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 640px) { .cols { grid-template-columns: 1fr; } }
+  h2 { font-size: 15px; margin: 0 0 8px; }
+  .bar { display: flex; height: 30px; border-radius: 6px; overflow: hidden; background: #eceeef; margin: 6px 0; }
+  .bar span { display: block; height: 100%; }
+  .once { background: #3f8f7a; }
+  .double { background: var(--bad); }
+  .never { background: #8a949a; }
+  .legend { font-size: 13px; color: var(--mute); }
+  .legend b { color: var(--ink); }
+  .big { font-size: 28px; font-weight: 600; }
+  #msg { color: var(--mute); min-height: 20px; margin-top: 8px; }
+  ul { margin: 6px 0 0 18px; padding: 0; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>What happens when the TMS fails during a write</h1>
+  <p class="sub">The same shipments are booked twice over, once by this agent and once by a simple "retry on any error" client. The TMS stand-in below fails on purpose. This runs on its own in-memory copy, so no real shipment is touched.</p>
+
+  <div class="box">
+    <div class="controls">
+      <label>Shipments<input id="n" type="number" min="5" max="30" value="20"></label>
+      <label>Writes that fail (%)<input id="fail" type="number" min="0" max="60" value="30"></label>
+      <label>Writes applied, reply lost (%)<input id="lose" type="number" min="0" max="70" value="50"></label>
+      <button id="go">Run it</button>
+    </div>
+    <div id="msg"></div>
+  </div>
+
+  <div id="out" style="display:none">
+    <div class="cols">
+      <div class="box">
+        <h2>This agent</h2>
+        <div class="big" id="a_once"></div>
+        <div class="bar" id="a_bar"></div>
+        <div class="legend" id="a_leg"></div>
+      </div>
+      <div class="box">
+        <h2>Naive retry, no idempotency key</h2>
+        <div class="big" id="n_once"></div>
+        <div class="bar" id="n_bar"></div>
+        <div class="legend" id="n_leg"></div>
+      </div>
+    </div>
+    <div class="box" id="notes"></div>
+  </div>
+
+  <div class="box">
+    <b>Why the difference</b>
+    <ul>
+      <li>When a reply is lost, the TMS may already have booked the slot. A client that just tries again books it a second time.</li>
+      <li>Every write here carries an <code>Idempotency-Key</code>. The same key sent again returns the first result instead of booking again.</li>
+      <li>If the outcome is still unclear after retries, the agent reads the shipment back to see whether the change is there, and keeps the write in a queue until it is sure.</li>
+    </ul>
+    <p class="legend">Same code as <code>python -m tools.failure_demo</code>. <a href="/">Back to the console</a></p>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+function bar(el, r, n) {
+  el.innerHTML = "";
+  [["once", r.once], ["double", r.double], ["never", r.never]].forEach(([c, v]) => {
+    if (!v) return;
+    const s = document.createElement("span");
+    s.className = c; s.style.width = (100 * v / n) + "%"; s.title = v;
+    el.appendChild(s);
+  });
+}
+function legend(r) {
+  return `<b>${r.once}</b> booked exactly once &middot; <b>${r.double}</b> double-booked &middot; <b>${r.never}</b> never booked`;
+}
+$("go").onclick = async () => {
+  $("go").disabled = true; $("msg").textContent = "Running, this takes a few seconds...";
+  try {
+    const res = await fetch("/api/proof/run", {
+      method: "POST", headers: {"content-type": "application/json"},
+      body: JSON.stringify({n: +$("n").value, fail: +$("fail").value / 100, lose: +$("lose").value / 100})
+    });
+    if (!res.ok) throw new Error((await res.json()).detail || res.status);
+    const d = await res.json();
+    $("out").style.display = "";
+    $("a_once").textContent = d.agent.once + " of " + d.n + " exactly once";
+    $("n_once").textContent = d.naive.once + " of " + d.n + " exactly once";
+    bar($("a_bar"), d.agent, d.n); bar($("n_bar"), d.naive, d.n);
+    $("a_leg").innerHTML = legend(d.agent); $("n_leg").innerHTML = legend(d.naive);
+    $("notes").innerHTML = `The agent made <b>${d.tms_calls}</b> TMS calls, <b>${d.retries}</b> of them retries. ` +
+      `Customers told "booked" straight away: <b>${d.told_booked}</b>; told "being confirmed": <b>${d.told_confirming}</b>; ` +
+      `told "booked" when it was not: <b>${d.told_booked_wrongly}</b>.`;
+    $("msg").textContent = "";
+  } catch (e) {
+    $("msg").textContent = "Could not run: " + e.message;
+  }
+  $("go").disabled = false;
+};
+</script>
+</body>
+</html>

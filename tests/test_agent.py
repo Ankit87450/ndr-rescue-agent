@@ -330,3 +330,17 @@ def test_read_back_recognises_the_real_prepaid_pending_state():
     real = {"payment_mode": "PREPAID_PENDING", "timeline": [{"at": "x", "event": "PAYMENT_LINK_SENT", "detail": "https://pay.example/1"}]}
     assert evidence_in(real, "prepaid", {})
     assert not evidence_in({"payment_mode": "COD", "timeline": []}, "prepaid", {})
+
+
+def test_proof_page_runs_the_failure_demo(tmp_path, monkeypatch):
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "proof.db"))
+    from fastapi.testclient import TestClient
+    from app import main
+
+    c = TestClient(main.app)
+    assert c.get("/proof").status_code == 200
+    r = c.post("/api/proof/run", json={"n": 5, "fail": 0.3, "lose": 0.5})
+    assert r.status_code == 200
+    d = r.json()
+    assert d["agent"]["once"] == 5 and d["agent"]["double"] == 0
+    assert d["told_booked_wrongly"] == 0

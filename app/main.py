@@ -1,4 +1,7 @@
+import json
 import logging
+import subprocess
+import sys
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -305,6 +308,47 @@ def replay(body: dict = Body(...)):
 @app.get("/api/console/digest", dependencies=[Depends(console_auth)])
 def console_digest():
     return {"text": metrics.digest(store)}
+
+
+# ---------------------------------------------------------------- /proof
+# Runs tools/failure_demo.py in a separate process against its own in-memory mock TMS,
+# so it never touches real shipments, the real key or this app's database.
+ROOT = Path(__file__).resolve().parent.parent
+_proof_lock = threading.Lock()
+_proof_last = {"at": 0.0, "result": None, "args": None}
+
+
+@app.get("/proof")
+def proof_page():
+    return FileResponse(STATIC / "proof.html")
+
+
+@app.post("/api/proof/run")
+def proof_run(body: dict = Body(default={})):
+    n = max(5, min(int(body.get("n", 20)), 30))
+    fail = max(0.0, min(float(body.get("fail", 0.3)), 0.6))
+    lose = max(0.0, min(float(body.get("lose", 0.5)), 0.7))
+    if not _proof_lock.acquire(blocking=False):
+        raise HTTPException(429, "a run is already in progress, try again in a few seconds")
+    try:
+        # one run at a time, and not more than one every 8 seconds
+        if time.time() - _proof_last["at"] < 8 and _proof_last["result"] and _proof_last["args"] == (n, fail, lose):
+            return _proof_last["result"]
+        cmd = [sys.executable, "-m", "tools.failure_demo", "--n", str(n), "--fail", str(fail), "--lose", str(lose), "--json"]
+        try:
+            out = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=90)
+        except subprocess.TimeoutExpired:
+            raise HTTPException(504, "the demo took too long")
+        line = (out.stdout.strip().splitlines() or [""])[-1]
+        try:
+            result = json.loads(line)
+        except ValueError:
+            log.warning("proof run failed: %s", out.stderr[-300:])
+            raise HTTPException(500, "the demo could not run here")
+        _proof_last.update(at=time.time(), result=result, args=(n, fail, lose))
+        return result
+    finally:
+        _proof_lock.release()
 
 
 @app.get("/api/health")

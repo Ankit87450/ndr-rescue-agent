@@ -28,6 +28,7 @@ def main():
     ap.add_argument("--n", type=int, default=40)
     ap.add_argument("--fail", type=float, default=0.30, help="share of writes that return 500 before anything happens")
     ap.add_argument("--lose", type=float, default=0.50, help="share of writes applied but answered with 500")
+    ap.add_argument("--json", action="store_true", help="print one JSON line instead of the table (used by the /proof page)")
     a = ap.parse_args()
 
     os.environ.setdefault("TMS_RPM", "1000000")
@@ -110,6 +111,17 @@ def main():
         sh = httpx.get(f"{base}/v1/shipments/{awb}", headers=hdr).json()
         liar += not sh.get("next_attempt")
     stats = tms.stats
+    if a.json:
+        import json
+        print(json.dumps({
+            "n": a.n, "fail": a.fail, "lose": a.lose,
+            "agent": {"once": ours[1], "double": sum(v for k, v in ours.items() if k > 1), "never": ours[0]},
+            "naive": {"once": naive[1], "double": sum(v for k, v in naive.items() if k > 1), "never": naive[0]},
+            "tms_calls": stats["calls"], "retries": stats["retries"], "queue_passes": rounds,
+            "told_booked": len(said_done), "told_confirming": said_wait, "told_booked_wrongly": liar,
+        }))
+        srv.should_exit = True
+        return
     print(f"\nTMS misbehaving: {int(a.fail * 100)}% of writes fail, {int(a.lose * 100)}% are applied but the answer is lost\n")
     print(f"{'':28}{'agent':>10}{'naive retry':>14}")
     print(f"{'shipments':28}{a.n:>10}{a.n:>14}")
