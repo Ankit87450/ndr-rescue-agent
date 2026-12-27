@@ -344,3 +344,52 @@ def test_proof_page_runs_the_failure_demo(tmp_path, monkeypatch):
     d = r.json()
     assert d["agent"]["once"] == 5 and d["agent"]["double"] == 0
     assert d["told_booked_wrongly"] == 0
+
+
+def test_ledger_lists_writes_and_how_they_were_confirmed(env):
+    from app import metrics
+    awb, cid, _ = start(env, "CUSTOMER_NOT_REACHABLE")
+    d = next_working_day()
+    delta = (d - datetime.now(IST).date()).days
+    word = "tomorrow" if delta == 1 else d.strftime("%d/%m")
+    env.agent.on_customer(cid, f"{word} evening")
+    lg = metrics.ledger(env.store)
+    assert lg["summary"]["total"] == 1 and lg["summary"]["done"] == 1
+    w = lg["items"][0]
+    assert w["awb"] == awb and w["action"] == "reattempt" and w["status"] == "done"
+    assert w["call"].endswith("/reattempt") and len(w["idem"]) == 12 and w["via"] == "tms reply"
+
+
+def test_ledger_marks_readback_confirmations(env, monkeypatch):
+    import httpx
+    from fastapi import HTTPException
+    from app import metrics
+    awb, cid, _ = start(env, "CUSTOMER_NOT_REACHABLE")
+    d = next_working_day()
+    # the change reaches the TMS, but every answer after that is a 500 (a lost reply, then an outage)
+    httpx.post(f"{env.base}/v1/shipments/{awb}/reattempt", headers={"Authorization": f"Bearer {env.key}"},
+               json={"date": d.isoformat(), "slot": "evening", "note": ""}).raise_for_status()
+    real_write = env.server.do_write
+
+    def outage(*a, **k):
+        raise HTTPException(500, "write endpoint down")      # reads still work, so the read-back can see the change
+    monkeypatch.setattr(env.server, "do_write", outage)
+    delta = (d - datetime.now(IST).date()).days
+    word = "tomorrow" if delta == 1 else d.strftime("%d/%m")
+    env.agent.on_customer(cid, f"{word} evening")
+    monkeypatch.setattr(env.server, "do_write", real_write)
+    lg = metrics.ledger(env.store)
+    assert lg["summary"]["done"] == 1 and lg["summary"]["confirmed_by_readback"] == 1
+    assert lg["items"][0]["via"] == "read-back"
+    assert types(env, awb) == ["reattempt_scheduled"]
+
+
+def test_old_database_without_via_column_still_opens(tmp_path):
+    import sqlite3
+    from app.store import Store
+    p = str(tmp_path / "old.db")
+    c = sqlite3.connect(p)
+    c.execute("create table writes (id integer primary key autoincrement, conv_id text, awb text not null, action text not null, payload text, idem text not null unique, status text default 'pending', attempts integer default 0, last_error text, created_at real, done_at real)")
+    c.commit(); c.close()
+    st = Store(p)
+    assert st.q("select via from writes") == []

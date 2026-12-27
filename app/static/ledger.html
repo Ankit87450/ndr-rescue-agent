@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NDR rescue - write ledger</title>
+<style>
+  :root { --ink: #1d2428; --mute: #6b767c; --line: #dfe3e5; --bg: #f5f6f4; --accent: #1f4d45; --warn: #b4571b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 20px 18px 40px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.sub { color: var(--mute); margin: 0 0 14px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .card .n { font-size: 22px; font-weight: 600; }
+  .card .l { color: var(--mute); font-size: 12px; }
+  .box { background: #fff; border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #eef0f1; font-size: 13px; white-space: nowrap; }
+  th { color: var(--mute); font-weight: 500; font-size: 12px; }
+  code { background: #f1f1f4; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  .done { color: #2f7a65; } .pending { color: var(--warn); font-weight: 600; } .rejected { color: #a33; font-weight: 600; }
+  .bar { display: flex; gap: 8px; margin-bottom: 10px; align-items: center; }
+  select, button { font: inherit; border: 1px solid #c4cbcf; border-radius: 6px; padding: 4px 8px; background: #fff; }
+  a { color: var(--accent); }
+  .err { color: var(--mute); max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Write ledger</h1>
+  <p class="sub">Every change the agent has sent to the TMS: which call, with which idempotency key, and how it ended. "read-back" means the reply was lost, so the agent looked at the shipment to confirm the change was there. <a id="back" href="/">Back to the console</a></p>
+  <div class="cards" id="cards"></div>
+  <div class="bar">
+    <select id="fs"><option value="">All statuses</option><option>done</option><option>pending</option><option>rejected</option></select>
+    <select id="fa"><option value="">All actions</option><option>reattempt</option><option>address</option><option>prepaid</option><option>rto</option><option>opt_out</option></select>
+    <button id="rf">Refresh</button>
+    <span id="msg" style="color:var(--mute)"></span>
+  </div>
+  <div class="box"><table>
+    <thead><tr><th>When</th><th>Shipment</th><th>Brand</th><th>Action</th><th>TMS call</th><th>Idempotency key</th><th>Status</th><th>Tries</th><th>Confirmed by</th><th>Last error</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const tok = new URLSearchParams(location.search).get("token");
+const H = tok ? {"X-Console-Token": tok} : {};
+if (tok) $("back").href = "/?token=" + encodeURIComponent(tok);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const when = ts => ts ? new Date(ts * 1000).toLocaleString("en-IN", {hour12: false, day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit"}) : "-";
+let data = null;
+
+function draw() {
+  if (!data) return;
+  const s = data.summary;
+  $("cards").innerHTML = [["Writes sent", s.total], ["Done", s.done], ["Waiting", s.pending], ["Rejected by TMS", s.rejected],
+    ["Needed more than one try", s.needed_retries], ["Confirmed by read-back", s.confirmed_by_readback]]
+    .map(([l, n]) => `<div class="card"><div class="n">${esc(n)}</div><div class="l">${l}</div></div>`).join("");
+  const fs = $("fs").value, fa = $("fa").value;
+  const items = data.items.filter(w => (!fs || w.status === fs) && (!fa || w.action === fa));
+  $("rows").innerHTML = items.length ? items.map(w => `<tr>
+    <td>${when(w.at)}</td><td>${esc(w.awb)}</td><td>${esc(w.brand || "-")}</td><td>${esc(w.action)}</td>
+    <td><code>${esc(w.call)}</code></td><td><code>${esc(w.idem)}</code></td>
+    <td class="${esc(w.status)}">${esc(w.status)}</td><td>${w.attempts}</td><td>${esc(w.via || "-")}</td>
+    <td class="err" title="${esc(w.error || "")}">${esc(w.error || "")}</td></tr>`).join("")
+    : `<tr><td colspan="10" style="color:var(--mute);padding:14px">No writes yet. Run a scenario in the console and come back.</td></tr>`;
+}
+async function load() {
+  $("msg").textContent = "loading...";
+  try {
+    const r = await fetch("/api/console/ledger", {headers: H});
+    if (!r.ok) throw new Error(r.status);
+    data = await r.json(); $("msg").textContent = "";
+  } catch (e) { $("msg").textContent = "could not load (" + e.message + ")"; }
+  draw();
+}
+$("rf").onclick = load; $("fs").onchange = draw; $("fa").onchange = draw;
+load();
+</script>
+</body>
+</html>

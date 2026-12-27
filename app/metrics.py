@@ -111,3 +111,36 @@ def digest(store):
     if worst:
         lines.append(f"Weakest reason so far: {worst[0].replace('_', ' ')} at {worst[1]}% rescued; read those chats first.")
     return "\n".join(lines)
+
+
+def ledger(store, limit=200):
+    """Every write-back we have sent to the TMS, newest first, with how it ended."""
+    import json
+    from .tms import _route
+    rows = store.q(
+        "select w.*, c.brand brand from writes w left join conversations c on c.id = w.conv_id order by w.id desc limit ?",
+        (limit,),
+    )
+    out = []
+    for w in rows:
+        try:
+            path, _ = _route(w["awb"], w["action"], json.loads(w["payload"] or "{}"))
+            call = "POST " + path
+        except Exception:
+            call = w["action"]
+        out.append({
+            "id": w["id"], "at": w["created_at"], "awb": w["awb"], "brand": w["brand"], "action": w["action"],
+            "call": call, "idem": (w["idem"] or "")[:12], "status": w["status"], "attempts": w["attempts"],
+            "via": w.get("via"), "error": w["last_error"], "done_at": w["done_at"], "conv_id": w["conv_id"],
+        })
+    total = store.q("select status, count(*) n from writes group by status")
+    by = {r["status"]: r["n"] for r in total}
+    readback = store.q("select count(*) n from writes where via='read-back'")[0]["n"]
+    retried = store.q("select count(*) n from writes where attempts>1")[0]["n"]
+    return {
+        "summary": {
+            "total": sum(by.values()), "done": by.get("done", 0), "pending": by.get("pending", 0),
+            "rejected": by.get("rejected", 0), "confirmed_by_readback": readback, "needed_retries": retried,
+        },
+        "items": out,
+    }

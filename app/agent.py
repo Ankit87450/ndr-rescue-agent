@@ -198,7 +198,7 @@ class Agent:
     def _send_write(self, row, c):
         tms = self.tms_for(c["tms_key"])
         try:
-            tms.write(row["awb"], row["action"], row["payload"], row["idem"])
+            res = tms.write(row["awb"], row["action"], row["payload"], row["idem"])
         except WriteUnconfirmed as e:
             self.store.finish_write(row["id"], "pending", e)
             self.store.event(row["awb"], "tms_write_pending", {"action": row["action"], "error": str(e)}, c["id"])
@@ -208,7 +208,8 @@ class Agent:
             self.store.event(row["awb"], "tms_write_rejected",
                              {"action": row["action"], "status": e.status, "body": e.body}, c["id"])
             return "rejected"
-        self.store.finish_write(row["id"], "done")
+        via = "read-back" if isinstance(res, dict) and res.get("confirmed_by_readback") else "tms reply"
+        self.store.finish_write(row["id"], "done", via=via)
         self.store.event(row["awb"], "tms_write", {"action": row["action"], "payload": row["payload"]}, c["id"])
         return "done"
 

@@ -81,6 +81,10 @@ class Store:
         self.locks_guard = threading.Lock()
         c = self._c()
         c.executescript(SCHEMA)
+        try:  # older databases don't have this column yet
+            c.execute("alter table writes add column via text")
+        except sqlite3.OperationalError:
+            pass
         c.commit()
 
     def _c(self):
@@ -186,10 +190,11 @@ class Store:
             r["payload"] = json.loads(r["payload"] or "{}")
         return r
 
-    def finish_write(self, wid, status, err=None):
+    def finish_write(self, wid, status, err=None, via=None):
         self.x(
-            "update writes set status=?, attempts=attempts+1, last_error=?, done_at=? where id=?",
-            (status, None if status == "done" else str(err)[:300], time.time() if status == "done" else None, wid),
+            "update writes set status=?, attempts=attempts+1, last_error=?, done_at=?, via=? where id=?",
+            (status, None if status == "done" else str(err)[:300], time.time() if status == "done" else None,
+             via if status == "done" else None, wid),
         )
 
     def pending_writes(self, limit=50):

@@ -305,6 +305,16 @@ def replay(body: dict = Body(...)):
     return {**started, "title": script["title"], "turns": len(script["turns"])}
 
 
+@app.get("/api/console/ledger", dependencies=[Depends(console_auth)])
+def console_ledger(limit: int = 200):
+    return metrics.ledger(store, max(1, min(limit, 500)))
+
+
+@app.get("/ledger")
+def ledger_page():
+    return FileResponse(STATIC / "ledger.html")
+
+
 @app.get("/api/console/digest", dependencies=[Depends(console_auth)])
 def console_digest():
     return {"text": metrics.digest(store)}

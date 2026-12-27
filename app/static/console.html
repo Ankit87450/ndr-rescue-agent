@@ -71,6 +71,7 @@
   <button id="replay">Replay a scenario</button>
   <button id="digest">Ops digest</button>
   <button id="retry">Retry pending write-backs</button>
+  <a href="#" id="ledgerlink" style="color:var(--accent);font-size:13px">Write ledger</a>
   <a href="/proof" target="_blank" style="color:var(--accent);font-size:13px">Proof: failure test</a>
 </header>
 <section id="metrics"></section>
@@ -93,6 +94,7 @@ const $ = s => document.querySelector(s);
 const tokenQS = new URLSearchParams(location.search).get("token");
 const H = tokenQS ? {"X-Console-Token": tokenQS} : {};
 let sel = null, tab = "chat";
+document.addEventListener("DOMContentLoaded", () => { const l = document.getElementById("ledgerlink"); if (l) { l.href = "/ledger" + (tokenQS ? "?token=" + encodeURIComponent(tokenQS) : ""); l.target = "_blank"; } });
 
 async function api(path, opt = {}) {
   const r = await fetch(path, {...opt, headers: {"content-type": "application/json", ...H, ...(opt.headers || {})}});
