@@ -393,3 +393,44 @@ def test_old_database_without_via_column_still_opens(tmp_path):
     c.commit(); c.close()
     st = Store(p)
     assert st.q("select via from writes") == []
+
+
+def test_saved_case_replays_to_the_same_ending(env):
+    from app import testcase
+    awb, cid, _ = start(env, "CUSTOMER_NOT_REACHABLE")
+    d = next_working_day()
+    delta = (d - datetime.now(IST).date()).days
+    word = "tomorrow" if delta == 1 else d.strftime("%d/%m")
+    env.agent.on_customer(cid, f"{word} evening, my number is 9876543210 and email is ravi@example.com")
+    case = testcase.build(env.store, cid)
+    assert case["reason_code"] == "CUSTOMER_NOT_REACHABLE" and case["expect"] == "resolved"
+    assert "9876543210" not in case["turns"][0] and "ravi@example.com" not in case["turns"][0]
+    # the saved case, played on a fresh shipment, ends where the original did
+    awb2, cid2, _ = start(env, case["reason_code"], case["language"])
+    for t in case["turns"]:
+        env.agent.on_customer(cid2, t)
+    assert env.store.get(cid2)["status"] == case["expect"]
+    assert types(env, awb2) == ["reattempt_scheduled"]
+
+
+def test_saved_case_needs_a_customer_message(env):
+    from app import testcase
+    awb, cid, _ = start(env, "CUSTOMER_NOT_REACHABLE")
+    assert testcase.build(env.store, cid)["turns"] == []
+    assert testcase.build(env.store, "nope") is None
+
+
+def test_house_number_is_not_a_time(env):
+    # "Flat 12" contains "at 12"; it must not be read as a 12 o'clock delivery slot
+    awb, cid, _ = start(env, "ADDRESS_ISSUE", remark="Address incomplete, house number missing")
+    r = env.agent.on_customer(cid, "Flat 12, Green Park, near Axis bank, Pune 411021")
+    assert "Got it" not in " ".join(r)          # no slot was chosen by the customer
+    assert "Which day and time" in r[-1]
+
+
+def test_delivery_words_stay_out_of_the_address(env):
+    awb, cid, _ = start(env, "ADDRESS_ISSUE", remark="Address incomplete, house number missing")
+    env.agent.on_customer(cid, "House 7, Rose Lane, Pune 411021, tomorrow evening")
+    line1 = env.ship(awb)["address"]["line1"].lower()
+    assert "tomorrow" not in line1 and "evening" not in line1 and "house 7" in line1
+    assert "reattempt_scheduled" in types(env, awb)

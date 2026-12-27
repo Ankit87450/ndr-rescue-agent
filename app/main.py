@@ -10,7 +10,7 @@ from pathlib import Path
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 
-from . import config, metrics, triage
+from . import config, metrics, testcase, triage
 from .agent import TERMINAL, Agent
 from .pii import install_log_masking, mask_phone
 from .store import Store
@@ -209,6 +209,16 @@ def console_one(cid: str):
         "writes": writes,
         "chat_url": f"/chat/{cid}",
     }
+
+
+@app.get("/api/console/conversations/{cid}/testcase", dependencies=[Depends(console_auth)])
+def console_testcase(cid: str):
+    case = testcase.build(store, cid)
+    if not case:
+        raise HTTPException(404)
+    if not case["turns"]:
+        raise HTTPException(400, "this conversation has no customer messages yet")
+    return case
 
 
 @app.post("/api/console/conversations/{cid}/takeover", dependencies=[Depends(console_auth)])

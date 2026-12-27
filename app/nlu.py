@@ -259,7 +259,7 @@ def _strip_numbers_for_time(t):
     return t
 
 
-AFTER_HOUR_RE = re.compile(r"(?:after|around|by|at|before|till|from)\s+(\d{1,2})(?::\d{2})?(?!\d)(?!\s*(?:st|nd|rd|th|/|-))", re.I)
+AFTER_HOUR_RE = re.compile(r"\b(?:after|around|by|at|before|till|from)\s+(\d{1,2})(?::\d{2})?(?!\d)(?!\s*(?:st|nd|rd|th|/|-))", re.I)
 
 
 def parse_slot(text, today, allow_weekday=True):
@@ -432,6 +432,8 @@ def parse_address(text):
         if landmark:
             out["landmark"] = landmark[:80]
 
+    # a delivery day typed after the address ("..., tomorrow evening") is for the slot, not the address
+    t = re.sub(r"(?i)\b(?:(?:deliver|delivery|send|come)\s+)?(?:(?:on|by)\s+)?(?:day after tomorrow|tomorrow|tmrw|today|aaj|kal|parso)\b(?:\s+(?:morning|afternoon|evening|night|subah|shaam|dopahar))?", " ", t)
     t = re.sub(r"(?i)\b(full\s+address|my\s+address\s+is|address\s*(is|:)|mera\s+pata|pata\s+hai|please|pls)\b[:\s-]*", " ", t)
     t = LEADIN_RE.sub("", t)
     parts = [p.strip(" .-:") for p in re.split(r"[,\n;]", t) if p.strip(" .-:")]

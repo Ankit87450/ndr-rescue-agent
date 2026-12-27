@@ -161,6 +161,7 @@ async function loadDetail() {
     <div class="dhead">
       <div class="t"><b>${esc(d.awb)}</b> - ${esc(d.customer)} <span style="color:var(--mute)">${esc(d.phone)}</span><br><span class="tag ${d.status}">${esc(d.status)}</span> <span style="color:var(--mute)">${esc(d.reason)} - ${esc(d.lang)} - COD ${d.cod ?? "-"}</span></div>
       <a href="${d.chat_url}" target="_blank">open customer chat</a>
+      <button id="savecase" title="Download this chat as a test case">Save as test case</button>
       <button id="remind">Send reminder</button>
       <button id="take" class="${d.takeover ? "" : "pri"}">${d.takeover ? "Hand back to agent" : "Take over"}</button>
     </div>
@@ -170,6 +171,15 @@ async function loadDetail() {
   const b = $("#bodyc"); if (tab === "chat") b.scrollTop = b.scrollHeight;
   document.querySelectorAll(".tabs button").forEach(x => x.onclick = () => { tab = x.dataset.t; loadDetail(); });
   $("#take").onclick = async () => { await api(`/api/console/conversations/${sel}/takeover`, {method: "POST", body: JSON.stringify({on: !d.takeover})}); refresh(); };
+  $("#savecase").onclick = async () => {
+    try {
+      const c = await api(`/api/console/conversations/${sel}/testcase`);
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(c, null, 2)], {type: "application/json"}));
+      a.download = c.id + ".json"; a.click();
+      alert("Saved " + c.id + ".json\n\nTo keep it as a regression test, paste the object into the list in evals/demo_scripts.json. It will then appear under Replay a scenario and run with the tests. Set \"expect\" to the status you want, and check the customer lines for personal details.");
+    } catch (e) { alert("Could not save: " + e.message + " (a chat needs at least one customer message)"); }
+  };
   $("#remind").onclick = async () => { const r = await api(`/api/console/conversations/${sel}/remind`, {method: "POST"}); if (!r.sent) alert("No reminder sent (already sent, finished, or a human has it)."); refresh(); };
   if ($("#send")) {
     $("#reply").value = keepInput;
