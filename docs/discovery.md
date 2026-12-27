@@ -1,53 +1,62 @@
 # Discovery note: NDR rescue for Dellivery
 
-## Problem in one paragraph
-About 18% of Dellivery's cash-on-delivery orders fail first attempt. A failure that ends as an RTO costs the brand Rs 150-200, plus the lost sale. Ops calls each customer by hand, so the work doesn't scale with 2,000 brands, and calls happen when the ops person has time, not when the customer can answer.
+## The problem
+About 18% of Dellivery's cash-on-delivery shipments fail on the first attempt. The 40-person NDR desk calls customers from a spreadsheet and reaches about 35% of them, usually after the courier has already marked the shipment for return. Each return costs the brand ₹150 to 200 in freight both ways, and brands are leaving over their RTO rates.
 
-## Users
-- **Ops executive** (Dellivery): today makes the calls and updates the TMS. Wants a short queue of cases that actually need a person, and a clear record of what the agent already did.
-- **Ops head**: owns RTO rate and brand relationships. Cares about whether a wrong action reached a customer, and what it cost.
-- **Customer**: wants the parcel on a day they're home, in their language, with no pressure and no surprises about money.
-- **Brand** (indirect): wants fewer RTOs and a say in tone and which actions are allowed on their orders.
+## Who it is for
+- **Ops executive:** today makes the calls and types the result into the TMS. Wants a short list of cases that really need a person, and a clear record of what the agent already did.
+- **Ops head (Ritu):** owns the RTO rate. Wants to open one screen, see every conversation, jump in, and know how many were rescued and what each cost.
+- **Customer:** wants the parcel on a day they're home, in their own language, with no pressure and no surprises about money.
+- **Brand:** wants fewer returns, and a say in tone and which actions are allowed on their orders.
 
-## Process today (from the kick-off call)
-1. TMS marks the shipment NDR with a reason (unreachable, wrong address, not ordered, refused).
-2. Ops calls the customer, usually once or twice, often in a mix of languages.
-3. Ops enters the outcome in the TMS by hand (reattempt date, address, RTO).
-4. No one tracks which calls worked, so nobody knows the real rescue rate.
+## How it works today
+1. The TMS marks the shipment NDR with a reason.
+2. Someone on the desk calls the customer, once or twice, often in a mix of languages.
+3. They type the outcome into the TMS by hand: a new date, an address, or a return.
+4. Nobody tracks which calls worked, so nobody knows the real rescue rate.
 
-## What we're building (and what we aren't)
-**In scope (5 days):** web chat in the WhatsApp style with an opening message chosen by failure reason; English, Hinglish, Hindi and Tamil; structured outcomes (new slot, corrected address with pincode check, landmark, switch to prepaid, RTO); one reminder; STOP opt-out; write-back with idempotency; per-shipment timeline; ops console with filters, takeover and metrics; per-brand config; eval harness.
+## What I built, and what I left out
+**In scope:** a web chat in the style of WhatsApp. The opening message depends on the failure reason. English, Hinglish, Hindi and Tamil. Outcomes: new day and slot, corrected address with a pincode check and landmark, switch to prepaid, return to origin. One reminder, STOP opt-out, safe write-back to the TMS, a timeline for each shipment, and an ops console with filters, takeover and numbers. Brand settings, and an eval set.
 
-**Out of scope:** real WhatsApp Business API onboarding (templates must be approved by Meta, which takes longer than the pilot), voice calls, payments (we only flip the mode, the brand's gateway sends the link), refunds or disputes, multi-attempt campaigns beyond one reminder, and any decision about fraud.
+**Left out:**
+- The real WhatsApp Business API. It needs templates approved by Meta, which takes longer than a pilot. Only the chat endpoints would change.
+- Voice calls.
+- Taking payments. The agent only switches the mode; the TMS sends the payment link.
+- Refunds, disputes and fraud decisions.
+- Follow-up campaigns beyond one reminder.
 
-**Deliberate trade-off:** the agent is mostly rules with an optional LLM fallback, not an LLM that decides. Rules are predictable for the part that touches money and the TMS; the LLM is only used to read messages the rules can't, and it can never trigger an action on its own wording. We lose some flexibility on odd phrasing and accept it.
+**One trade-off on purpose:** the agent is mostly plain rules, with an optional LLM that can only read a message and return a label. Rules behave the same every time, which matters when the agent changes money and delivery dates in the TMS. The cost is less flexibility with unusual wording. I accepted that.
 
-## Success metrics
-| Metric | Definition | Pilot target |
+## How success is measured
+The first three targets come from the client brief. The rest are starting points I chose and would adjust after week 1.
+
+| Measure | How it's counted | Target |
 |---|---|---|
-| RTO rate | RTOs / shipments that went NDR, pilot brands vs matched control brands | down 20% relative |
-| Re-attempt success | re-attempts that deliver / re-attempts scheduled by the agent | at least the manual baseline (measure in week 1) |
-| Rescued % | conversations ending in a scheduled reattempt / customers contacted | 35% to start |
-| Reply rate | customers who answered at least once / contacted | 50% |
-| Time to resolve | first message to write-back | median under 2 h, vs hours-to-days by call |
-| Cost per rescued | messages + LLM spend / rescued | under Rs 10, against Rs 150-200 per RTO |
-| Wrong-action rate | writes later reversed by a human or contradicted by the customer | under 1% |
+| RTO rate | RTO shipments / shipments that failed, pilot brands | 31% down to under 24% (brief) |
+| Re-attempt success | re-attempts that deliver / re-attempts the agent booked | above 70% (brief) |
+| Time to resolve | first message to the TMS write | median under 2 hours (brief) |
+| Rescued | chats ending in a booked re-attempt / customers contacted | 35% to start |
+| Reply rate | customers who answered / customers contacted | 50% to start |
+| Cost per rescued shipment | messages and model calls / rescued | under ₹10 (the ops head asked for this) |
+| Wrong actions | writes later reversed or contradicted by the customer | under 1% |
 
-Re-attempt success matters more than rescued %: a rescue that fails again is worse than no rescue, because the customer has now been promised a day.
+Re-attempt success matters more than the rescued share. A rescue that fails again is worse than none, because the customer was promised a day.
 
-## Risks
-| Risk | What we do |
+## Risks and what I did about them
+
+| Risk | What I did |
 |---|---|
-| Wrong reschedule or address reaches the TMS | Act only on complete, validated input (date window, serviceable pincode); confirm back in every reply; idempotency key per action; ops console shows every write and can take over |
-| TMS flakiness: 429s, 500s, lost responses | Retry with backoff, honour Retry-After, read-back after ambiguous failures, durable outbox that retries later |
-| Customer is abusive or asks about money | Close politely, no write-back on abuse; refunds and discounts are never promised, templates contain no such wording |
-| PII leaks to the LLM or logs | Mask phone, email, pincode, long digit strings and the customer's name before any prompt or log line |
-| Language mistakes (Hinglish, Tamil) | Language detected per message, with script winning; eval set per language; wrong-language replies are a week-1 metric |
-| Brand wants different behaviour | `config/brands.toml` sets tone, languages and allowed actions |
-| NDR schema differs from our assumptions | The docs page we had doesn't list response fields. The code reads fields through aliases and the mock mirrors the documented endpoints only. First job in week 1: run against the real sandbox and fix mismatches |
-| Opt-out misses | STOP in English, Hindi, Hinglish and Tamil is checked before anything else, on every message, and posts to the TMS opt-out endpoint |
+| A wrong reschedule or address reaches the TMS | Only valid input is written (date in the window, serviceable pincode). Every reply says what was done. One idempotency key per action. The console shows every write and lets ops take over. |
+| The TMS fails: 429s, 500s, lost replies | Retries with growing delays, waits when told to, reads the shipment back after an unclear failure, and keeps a queue of writes to retry later. |
+| A customer is abusive or asks for money | Closed politely with no write. No template contains a promise of refunds, discounts or free delivery. |
+| Personal data leaks to an LLM or logs | Phone numbers, emails, pincodes, long digit strings and names are hidden before any prompt or log line. The LLM is off by default. |
+| Language mistakes (Hinglish, Tamil) | Language is detected on each message. 300 sample conversations and 76 hand-written scenarios are tested per language. |
+| A brand wants different behaviour | `config/brands.toml` sets tone, languages and allowed actions. |
+| The customer says STOP and we message again | STOP is checked first on every message, in four languages, and is sent to the TMS opt-out endpoint. Nothing is sent afterwards. |
+| The sandbox fields differ from the docs | I checked the real sandbox responses and built to them, for example `PREPAID_PENDING` after a prepaid switch. |
 
-## Open questions for Dellivery
-- Does the customer's phone number arrive on the NDR event, and can we message it on WhatsApp Business?
-- Who decides when the 3-day reattempt window can be widened?
-- Are repeat NDRs for the same AWB a new event or an update?
+## Questions for Dellivery
+- Does the customer's phone number arrive with each NDR event, and can we message it through WhatsApp Business?
+- Who can decide to widen the 3-day re-attempt window?
+- Is a repeat NDR for the same shipment a new event or an update of the old one?
+- What is the real cost per message, so cost per rescued shipment is billed figures and not estimates?
