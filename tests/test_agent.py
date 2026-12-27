@@ -434,3 +434,89 @@ def test_delivery_words_stay_out_of_the_address(env):
     line1 = env.ship(awb)["address"]["line1"].lower()
     assert "tomorrow" not in line1 and "evening" not in line1 and "house 7" in line1
     assert "reattempt_scheduled" in types(env, awb)
+
+
+# ---- approval mode: ops approves before a write reaches the TMS
+
+def test_nothing_is_held_back_by_default(env):
+    awb, cid, _ = start(env, "CUSTOMER_REFUSED", remark="Customer says not ordered")
+    env.agent.on_customer(cid, "maine koi order nahi kiya")
+    assert env.store.q("select status from writes")[0]["status"] == "done"
+
+
+def test_rto_waits_for_approval_then_goes_through(env, monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "APPROVE_ACTIONS", ["rto"])
+    awb, cid, _ = start(env, "CUSTOMER_REFUSED", remark="Customer says not ordered")
+    r = env.agent.on_customer(cid, "maine koi order nahi kiya")
+    assert types(env, awb) == []                                   # nothing reached the TMS
+    assert env.store.get(cid)["status"] != "rto"                    # and the chat isn't closed
+    from app.templates import say
+    assert r == [say(env.store.get(cid)["lang"], "pending_write")]                  # the customer is told it is being confirmed, not done
+    held = env.store.writes_awaiting_approval()
+    assert len(held) == 1 and held[0]["action"] == "rto"
+    # saying it again must not sneak the write through, and must not be called "already sorted"
+    again = env.agent.on_customer(cid, "haan bilkul, wapas bhej do")
+    assert types(env, awb) == [] and again == [say(env.store.get(cid)["lang"], "pending_write")]
+    # ops approves
+    assert env.agent.decide_write(held[0]["id"], True) == "done"
+    assert types(env, awb) == ["rto_confirmed"]
+    assert env.store.get(cid)["status"] == "rto"
+    assert env.store.messages(cid)[-1]["role"] == "bot"             # the customer hears that it is done
+    assert env.agent.decide_write(held[0]["id"], True) is None      # a second click does nothing
+
+
+def test_rejected_write_never_reaches_the_tms(env, monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "APPROVE_ACTIONS", ["rto"])
+    awb, cid, _ = start(env, "CUSTOMER_REFUSED", remark="Customer says not ordered")
+    env.agent.on_customer(cid, "maine koi order nahi kiya")
+    wid = env.store.writes_awaiting_approval()[0]["id"]
+    assert env.agent.decide_write(wid, False) == "rejected"
+    c = env.store.get(cid)
+    assert types(env, awb) == [] and c["takeover"] == 1 and c["status"] == "escalated"
+    n = len(env.store.messages(cid))
+    env.agent.on_customer(cid, "hello?")
+    assert len(env.store.messages(cid)) == n + 1                    # only the customer's line; the agent stays quiet
+
+
+def test_brand_setting_holds_a_reschedule(env, monkeypatch):
+    from app import config
+    monkeypatch.setitem(config.BRANDS, "boAt", {"approve_actions": ["reattempt"]})
+    awb, cid, _ = start(env, "CUSTOMER_NOT_REACHABLE")
+    d = next_working_day()
+    delta = (d - datetime.now(IST).date()).days
+    word = "tomorrow" if delta == 1 else d.strftime("%d/%m")
+    env.agent.on_customer(cid, f"{word} evening")
+    assert types(env, awb) == []
+    wid = env.store.writes_awaiting_approval()[0]["id"]
+    assert env.agent.decide_write(wid, True) == "done"
+    assert types(env, awb) == ["reattempt_scheduled"]
+    assert env.store.get(cid)["status"] == "resolved"
+    assert "evening" in env.store.messages(cid)[-1]["text"]
+
+
+def test_opt_out_is_never_held_back(env, monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "APPROVE_ACTIONS", ["opt_out", "rto", "reattempt", "address", "prepaid"])
+    awb, cid, _ = start(env, "CUSTOMER_NOT_REACHABLE")
+    env.agent.on_customer(cid, "STOP")
+    assert env.ship(awb).get("opted_out") is True
+    assert env.store.writes_awaiting_approval() == []
+
+
+def test_rto_is_not_called_done_while_the_tms_is_down(env, monkeypatch):
+    from fastapi import HTTPException
+    awb, cid, _ = start(env, "CUSTOMER_REFUSED", remark="Customer says not ordered")
+    real_write = env.server.do_write
+
+    def outage(*a, **k):
+        raise HTTPException(500, "down")
+    monkeypatch.setattr(env.server, "do_write", outage)
+    r = env.agent.on_customer(cid, "maine koi order nahi kiya")
+    from app.templates import say
+    assert env.store.get(cid)["status"] != "rto"
+    assert r == [say(env.store.get(cid)["lang"], "pending_write")]
+    monkeypatch.setattr(env.server, "do_write", real_write)
+    env.agent.retry_pending_writes()
+    assert types(env, awb) == ["rto_confirmed"] and env.store.get(cid)["status"] == "rto"

@@ -172,6 +172,11 @@ class Agent:
             return True
         return action in config.brand_cfg(c["brand"]).get("allowed_actions", [])
 
+    def _needs_approval(self, c, action):
+        if action == "opt_out":
+            return False
+        return action in config.APPROVE_ACTIONS or action in config.brand_cfg(c["brand"]).get("approve_actions", [])
+
     def _close(self, cid, status, outcome=None):
         f = {"status": status}
         if outcome:
@@ -193,6 +198,14 @@ class Agent:
         row = self.store.write_row(wid)
         if row["status"] == "done":
             return "done"
+        if row["status"] == "awaiting_approval":      # customer repeated themselves while ops hasn't decided yet
+            return "pending"
+        if row["status"] == "rejected_by_ops":
+            return "blocked"
+        if fresh and self._needs_approval(c, action):
+            self.store.set_write_status(wid, "awaiting_approval")
+            self.store.event(c["awb"], "write_awaiting_approval", {"action": action}, cid)
+            return "pending"
         return self._send_write(row, c)
 
     def _send_write(self, row, c):
@@ -227,6 +240,49 @@ class Agent:
     def _after_late_write(self, c, row):
         if row["action"] == "reattempt":
             self.store.update(c["id"], status="resolved", outcome="reattempt_scheduled", resolved_at=time.time())
+        elif row["action"] == "rto":
+            self._close(c["id"], "rto", "rto_" + str((row.get("payload") or {}).get("reason", "customer_refused")))
+
+    # ------------------------------------------------------------------ ops approval
+
+    def decide_write(self, wid, approve, who="ops"):
+        """An ops person approves or rejects a write that was held back. Returns the outcome or None."""
+        row = self.store.write_row(wid)
+        if not row or row["status"] != "awaiting_approval" or not row["conv_id"]:
+            return None
+        with self.store.conv_lock(row["conv_id"]):
+            row = self.store.write_row(wid)
+            if row["status"] != "awaiting_approval":     # someone else got there first
+                return None
+            c = self.store.get(row["conv_id"])
+            if not approve:
+                self.store.set_write_status(wid, "rejected_by_ops")
+                self.store.event(c["awb"], "write_rejected_by_ops", {"action": row["action"], "by": who}, c["id"])
+                self.store.update(c["id"], takeover=1, status="escalated")
+                return "rejected"
+            self.store.set_write_status(wid, "pending")
+            self.store.event(c["awb"], "write_approved", {"action": row["action"], "by": who}, c["id"])
+            res = self._send_write(self.store.write_row(wid), c)
+            if res == "done":
+                self._after_late_write(c, row)
+                self._tell_done(c, row)
+            return res
+
+    def _tell_done(self, c, row):
+        """The customer was told it was being confirmed; now that it is in the TMS, say so."""
+        lang, p = self._lang(c), row["payload"]
+        if row["action"] == "reattempt":
+            d = datetime.strptime(p["date"], "%Y-%m-%d").date()
+            text = say(lang, "slot_done", date=fmt_date(d, lang), slot=SLOT_NAMES[lang][p["slot"]])
+        elif row["action"] == "rto":
+            text = say(lang, "rto_done")
+        elif row["action"] == "prepaid":
+            text = say(lang, "prepaid_done")
+        elif row["action"] == "address":
+            text = say(lang, "address_done", addr=", ".join(x for x in (p.get("line1"), p.get("city"), p.get("pincode")) if x))
+        else:
+            return
+        self._say(c["id"], [text])
 
     # ------------------------------------------------------------------ customer turn
 
@@ -587,6 +643,9 @@ class Agent:
         self.store.update(cid, ctx=ctx)
         if res == "rejected":
             return self._handoff(c)
+        if res == "pending":        # not in the TMS yet, so don't tell the customer it is
+            self.store.update(cid, status="awaiting_customer", outcome="rto_pending")
+            return [say(lang, "pending_write")]
         self._close(cid, "rto", f"rto_{reason}")
         out = [say(lang, "rto_done")]
         if extra_money:
@@ -604,8 +663,11 @@ class Agent:
         ctx = c["ctx"]
         # "abhi pay karta hoon" / "pay now" is about paying, not about a delivery day
         text = re.sub(r"(?i)\b(abhi|now|aaj)\s+(pay\w*|kar\w*|de\b)|\bpay\w*\s+now\b", " ", text)
+        prepaid_key = "prepaid_done"
         if "prepaid" not in ctx.get("done", []):
             res = self._write(cid, "prepaid", {})
+            if res == "pending":
+                prepaid_key = "pending_write"
             if res in ("blocked", "rejected"):
                 ctx["step"] = "await_slot" if ctx.get("step") != "done" else "done"
                 self.store.update(cid, ctx=ctx)
@@ -621,18 +683,20 @@ class Agent:
         if d or s:
             ctx["step"] = "await_slot"
             self.store.update(cid, ctx=ctx)
-            return [say(lang, "prepaid_done")] + self._slot_flow(self.store.get(cid), text, today)
+            return [say(lang, prepaid_key)] + self._slot_flow(self.store.get(cid), text, today)
         if "reattempt" in ctx.get("done", []):
-            return [say(lang, "prepaid_done")]
+            return [say(lang, prepaid_key)]
         ctx["step"] = "await_slot"
         self.store.update(cid, ctx=ctx)
-        return [say(lang, "prepaid_done"), say(lang, "prepaid_then_slot")]
+        return [say(lang, prepaid_key), say(lang, "prepaid_then_slot")]
 
     def _after_done(self, c, text, today):
         cid, lang = c["id"], self._lang(c)
         ctx = c["ctx"]
         d, s = nlu.parse_slot(text, today)
         if "rto" in ctx.get("done", []):
+            if c["outcome"] == "rto_pending":      # still waiting for the TMS or for ops, so don't call it sorted
+                return [say(lang, "pending_write")]
             return [say(lang, "already_done", summary=say(lang, "summary_rto"))]
         if d or s:
             # customer changing their mind about the slot: new payload -> new idempotency key

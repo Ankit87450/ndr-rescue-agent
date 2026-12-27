@@ -82,6 +82,7 @@ The second call returns after any write to the TMS has finished, including retri
 - If the customer says "tomorrow" and tomorrow is a Sunday, the agent books Monday and says so. If they name Sunday, it offers other days.
 - Refund and discount questions get a fixed answer. No message template contains a promise.
 - Three replies in a row that can't be understood go to a human.
+- A write that is still waiting (TMS down, or waiting for ops approval) is never reported to the customer as done. They are told it is being confirmed, and the chat is closed only when the TMS has it.
 - One reminder after `REMINDER_AFTER_SECS`. After `HANDOFF_AFTER_SECS` (1 hour) of silence the chat goes to the ops queue. It is never sent back as RTO automatically.
 
 ## Ops console
@@ -92,11 +93,15 @@ The second call returns after any write to the TMS has finished, including retri
 - **Replay a scenario**: plays one of 12 scripted customers (all four languages, a wrong reschedule, a bad pincode, a refusal, abuse, STOP) so a chat can be watched live. Scripts are in `evals/demo_scripts.json`.
 - **Ops digest**: a short summary for the ops head.
 - Backlogs are contacted most valuable first (see `docs/capacity.md`).
+- **Write ledger** (`/ledger`): every change sent to the TMS, with the call, the idempotency key, the number of tries and whether it was confirmed by the TMS reply or by reading the shipment back.
+- **Save as test case**: downloads any conversation as a scripted case. Paste it into `evals/demo_scripts.json` and it shows up under Replay and runs with the tests. Phone numbers and emails are masked.
+- **Approvals** (off by default): a brand can ask for ops to approve some actions before they reach the TMS, for example `approve_actions = ["rto"]` in `config/brands.toml`, or `APPROVE_ACTIONS=rto` in the environment for every brand. The customer is told it is being confirmed, ops sees an Approve / Reject box at the top of the console, and the customer hears the result after approval. Opt-out is never held back.
+- **Proof page** (`/proof`): runs the failure demo in the browser, the agent against a retry-on-any-error client, on its own in-memory TMS.
 
 ## Tests and checks
 
 ```bash
-python -m pytest -q tests                            # 35 tests against the mock TMS, including random 500s and lost replies
+python -m pytest -q tests                            # 49 tests against the mock TMS, including random 500s and lost replies
 python -m evals.run_eval                             # 76 scenarios I wrote by hand, with accuracy by language and reason
 python -m evals.gold_eval --pack path/to/pack        # replays the 300 sample conversations from the pilot pack and checks the TMS
 python -m tools.live_check --url https://your-app    # runs the main journeys on a deployed copy and checks what the real TMS ended up with

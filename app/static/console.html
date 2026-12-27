@@ -22,7 +22,11 @@
   .why small { color: var(--mute); }
   .why .call { margin-top: 4px; }
   .why code { background: #f1f1f4; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
-  #costs:empty { display: none; }
+  #costs:empty, #approvals:empty { display: none; }
+  #approvals { margin: 10px 18px 4px; padding: 10px 12px; background: #fff7ee; border: 1px solid #e6c9a8; border-radius: 8px; font-size: 13px; }
+  #approvals .ap { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid #f0dcc4; }
+  #approvals .ap:first-of-type { border-top: 0; }
+  #approvals .ap .w { flex: 1; }
   #costs { margin: 4px 18px 8px; padding: 10px 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
   #costs table { border-collapse: collapse; margin-top: 6px; }
   #costs td, #costs th { padding: 2px 14px 2px 0; text-align: left; font-weight: 400; }
@@ -75,6 +79,7 @@
   <a href="/proof" target="_blank" style="color:var(--accent);font-size:13px">Proof: failure test</a>
 </header>
 <section id="metrics"></section>
+<section id="approvals"></section>
 <section id="costs"></section>
 <main>
   <div class="pane">
@@ -116,6 +121,7 @@ async function loadMetrics() {
     ["Cost / rescued", m.cost_per_rescued_rs == null ? "-" : "Rs " + m.cost_per_rescued_rs],
     ["RTO cost avoided", "Rs " + m.rto_cost_avoided_rs],
     ["Write-backs waiting", m.pending_writes],
+    ["Awaiting approval", m.awaiting_approval],
   ];
   const rs = x => x == null ? "-" : "Rs " + x;
   const rows = Object.entries(m.by_reason).map(([k, v]) =>
@@ -188,7 +194,18 @@ async function loadDetail() {
   }
 }
 
-async function refresh() { try { await Promise.all([loadMetrics(), loadList(), loadDetail()]); } catch (e) { console.error(e); } }
+async function loadApprovals() {
+  const r = await api("/api/console/approvals");
+  $("#approvals").innerHTML = r.items.length ? `<b>${r.items.length} waiting for your approval.</b> These changes have not been sent to the TMS yet.` +
+    r.items.map(a => `<div class="ap"><div class="w"><b>${esc(a.awb)}</b> ${esc(a.brand || "")} - ${esc(a.what)}<br><span style="color:var(--mute)">Customer said: <i>${esc(a.customer_said)}</i></span></div>
+      <button class="pri" data-ap="${a.id}" data-yes="1">Approve</button><button data-ap="${a.id}" data-yes="0">Reject</button></div>`).join("") : "";
+  document.querySelectorAll("#approvals button").forEach(b => b.onclick = async () => {
+    try { await api("/api/console/approvals/" + b.dataset.ap, {method: "POST", body: JSON.stringify({approve: b.dataset.yes === "1"})}); }
+    catch (e) { alert("Could not decide: " + e.message); }
+    refresh();
+  });
+}
+async function refresh() { try { await Promise.all([loadMetrics(), loadList(), loadDetail(), loadApprovals()]); } catch (e) { console.error(e); } }
 ["q", "fstatus", "freason", "flang"].forEach(id => $("#" + id).addEventListener("input", loadList));
 $("#sync").onclick = async () => {
   const n = parseInt(prompt("How many open NDRs should I start conversations for?", "10"), 10);

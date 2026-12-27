@@ -56,6 +56,7 @@ def compute(store):
         r["rescued"] += c["status"] == "resolved"
 
     pending = store.q("select count(*) n from writes where status='pending'")[0]["n"]
+    awaiting = store.q("select count(*) n from writes where status='awaiting_approval'")[0]["n"]
     open_now = sum(1 for c in contacted if c["status"] in ("awaiting_customer", "new"))
     escalated = sum(1 for c in contacted if c["status"] == "escalated" or c["takeover"])
 
@@ -72,6 +73,7 @@ def compute(store):
         "unresponsive": sum(1 for c in contacted if c["status"] == "unresponsive"),
         "avg_time_to_resolve_min": round(sum(times) / len(times) / 60, 1) if times else None,
         "pending_writes": pending,
+        "awaiting_approval": awaiting,
         "spend_rs": round(spend, 2),
         "cost_per_rescued_rs": round(spend / len(resolved), 2) if resolved else None,
         "rto_cost_avoided_rs": round(len(resolved) * config.RTO_COST_RS, 0),
@@ -140,7 +142,8 @@ def ledger(store, limit=200):
     return {
         "summary": {
             "total": sum(by.values()), "done": by.get("done", 0), "pending": by.get("pending", 0),
-            "rejected": by.get("rejected", 0), "confirmed_by_readback": readback, "needed_retries": retried,
+            "rejected": by.get("rejected", 0), "awaiting_approval": by.get("awaiting_approval", 0),
+            "rejected_by_ops": by.get("rejected_by_ops", 0), "confirmed_by_readback": readback, "needed_retries": retried,
         },
         "items": out,
     }

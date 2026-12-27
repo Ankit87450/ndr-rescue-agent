@@ -27,6 +27,10 @@ COST_PER_WA_MSG = float(env("COST_PER_WA_MSG", "0.35"))
 COST_PER_LLM_CALL = float(env("COST_PER_LLM_CALL", "0.05"))
 RTO_COST_RS = float(env("RTO_COST_RS", "175"))  # midpoint of the 150-200 in the brief
 
+# actions that wait for an ops click before they reach the TMS, for every brand (e.g. APPROVE_ACTIONS=rto).
+# Brands can also set approve_actions in config/brands.toml. opt_out is never held back.
+APPROVE_ACTIONS = [a.strip() for a in env("APPROVE_ACTIONS", "").split(",") if a.strip()]
+
 
 def load_brands():
     p = ROOT / "config" / "brands.toml"

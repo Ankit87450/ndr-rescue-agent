@@ -20,7 +20,7 @@
   th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #eef0f1; font-size: 13px; white-space: nowrap; }
   th { color: var(--mute); font-weight: 500; font-size: 12px; }
   code { background: #f1f1f4; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
-  .done { color: #2f7a65; } .pending { color: var(--warn); font-weight: 600; } .rejected { color: #a33; font-weight: 600; }
+  .done { color: #2f7a65; } .pending, .awaiting_approval { color: var(--warn); font-weight: 600; } .rejected, .rejected_by_ops { color: #a33; font-weight: 600; }
   .bar { display: flex; gap: 8px; margin-bottom: 10px; align-items: center; }
   select, button { font: inherit; border: 1px solid #c4cbcf; border-radius: 6px; padding: 4px 8px; background: #fff; }
   a { color: var(--accent); }
@@ -33,7 +33,7 @@
   <p class="sub">Every change the agent has sent to the TMS: which call, with which idempotency key, and how it ended. "read-back" means the reply was lost, so the agent looked at the shipment to confirm the change was there. <a id="back" href="/">Back to the console</a></p>
   <div class="cards" id="cards"></div>
   <div class="bar">
-    <select id="fs"><option value="">All statuses</option><option>done</option><option>pending</option><option>rejected</option></select>
+    <select id="fs"><option value="">All statuses</option><option>done</option><option>pending</option><option>awaiting_approval</option><option>rejected_by_ops</option><option>rejected</option></select>
     <select id="fa"><option value="">All actions</option><option>reattempt</option><option>address</option><option>prepaid</option><option>rto</option><option>opt_out</option></select>
     <button id="rf">Refresh</button>
     <span id="msg" style="color:var(--mute)"></span>
@@ -55,7 +55,7 @@ let data = null;
 function draw() {
   if (!data) return;
   const s = data.summary;
-  $("cards").innerHTML = [["Writes sent", s.total], ["Done", s.done], ["Waiting", s.pending], ["Rejected by TMS", s.rejected],
+  $("cards").innerHTML = [["Writes sent", s.total], ["Done", s.done], ["Waiting", s.pending], ["Waiting for approval", s.awaiting_approval], ["Rejected by ops", s.rejected_by_ops], ["Rejected by TMS", s.rejected],
     ["Needed more than one try", s.needed_retries], ["Confirmed by read-back", s.confirmed_by_readback]]
     .map(([l, n]) => `<div class="card"><div class="n">${esc(n)}</div><div class="l">${l}</div></div>`).join("");
   const fs = $("fs").value, fa = $("fa").value;

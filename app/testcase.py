@@ -4,9 +4,11 @@ The output has the same shape as an entry in evals/demo_scripts.json, so ops can
 there. It then shows up under "Replay a scenario" and is run by the test suite, which means
 a chat that went wrong once can't go wrong the same way again without a test failing.
 """
-import time
+from datetime import datetime, timedelta, timezone
 
 from .pii import EMAIL, PHONE
+
+IST = timezone(timedelta(hours=5, minutes=30))
 
 
 def _clean(text):
@@ -28,7 +30,7 @@ def build(store, cid):
         "reason_code": c["raw_reason"] or "CUSTOMER_NOT_REACHABLE",
         "turns": turns,
         "expect": c["status"],
-        "note": "Saved from the console on " + time.strftime("%d %b %Y %H:%M", time.localtime())
+        "note": "Saved from the console on " + datetime.now(IST).strftime("%d %b %Y %H:%M") + " IST"
                 + ". Check the expected status is what you want, not just what happened.",
         "agent_last_reply": bots[-1] if bots else "",
     }

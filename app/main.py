@@ -315,6 +315,38 @@ def replay(body: dict = Body(...)):
     return {**started, "title": script["title"], "turns": len(script["turns"])}
 
 
+def _describe(action, p):
+    """One plain line saying what an approval would do in the TMS."""
+    if action == "reattempt":
+        return f"Book a new delivery attempt on {p.get('date')}, {p.get('slot')}"
+    if action == "address":
+        return "Update the address to: " + ", ".join(x for x in (p.get("line1"), p.get("landmark"), p.get("city"), p.get("pincode")) if x)
+    if action == "prepaid":
+        return "Switch the order from cash on delivery to prepaid"
+    if action == "rto":
+        return "Send the order back to the seller (RTO), reason: " + str(p.get("reason", "customer_refused")).replace("_", " ")
+    return action
+
+
+@app.get("/api/console/approvals", dependencies=[Depends(console_auth)])
+def console_approvals():
+    out = []
+    for w in store.writes_awaiting_approval():
+        said = [m["text"] for m in store.messages(w["conv_id"]) if m["role"] == "customer"]
+        out.append({"id": w["id"], "conv_id": w["conv_id"], "awb": w["awb"], "brand": w["brand"], "reason": w["reason"],
+                    "action": w["action"], "what": _describe(w["action"], w["payload"]),
+                    "customer_said": said[-1] if said else "", "at": w["created_at"]})
+    return {"items": out}
+
+
+@app.post("/api/console/approvals/{wid}", dependencies=[Depends(console_auth)])
+def console_decide(wid: int, body: dict = Body(...)):
+    res = agent.decide_write(wid, bool(body.get("approve")))
+    if res is None:
+        raise HTTPException(409, "already decided, or no such request")
+    return {"result": res}
+
+
 @app.get("/api/console/ledger", dependencies=[Depends(console_auth)])
 def console_ledger(limit: int = 200):
     return metrics.ledger(store, max(1, min(limit, 500)))

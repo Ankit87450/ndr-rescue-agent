@@ -8,6 +8,10 @@ allowed_actions = ["reattempt", "address", "prepaid", "rto"]
 languages = ["en", "hinglish", "hi", "ta"]
 max_reminders = 1
 
+# approve_actions: actions that wait for an ops click in the console before they reach the TMS,
+# e.g. approve_actions = ["rto"]. Empty by default. opt_out is never held back.
+# To try it on every brand without editing this file, set APPROVE_ACTIONS=rto in the environment.
+
 # examples of per-brand overrides, e.g. a brand whose payment gateway isn't wired up:
 # ["Wakefit"]
 # allowed_actions = ["reattempt", "address", "rto"]

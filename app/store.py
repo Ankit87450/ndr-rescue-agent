@@ -197,6 +197,17 @@ class Store:
              via if status == "done" else None, wid),
         )
 
+    def set_write_status(self, wid, status):
+        self.x("update writes set status=? where id=?", (status, wid))
+
+    def writes_awaiting_approval(self):
+        rows = self.q(
+            "select w.*, c.brand brand, c.reason reason, c.lang lang from writes w "
+            "left join conversations c on c.id = w.conv_id where w.status='awaiting_approval' order by w.id")
+        for r in rows:
+            r["payload"] = json.loads(r["payload"] or "{}")
+        return rows
+
     def pending_writes(self, limit=50):
         rows = self.q("select * from writes where status='pending' order by id limit ?", (limit,))
         for r in rows:
